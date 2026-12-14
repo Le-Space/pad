@@ -67,6 +67,10 @@ which must print 3.
 
 ## Tests
 
+- Unit tests run in Chromium (`pnpm test:unit`), next to the modules they test.
+  The browser suite (`pnpm test:e2e`) reads the app through `window.__padE2E`,
+  which exists only in a build made for the tests and only once a project is
+  open; `e2e/support/pad.mjs` waits for it.
 - Every milestone has at least one two-browser test, and **green means every
   test passed on its first try**.
 - The browser suite starts its own relay and preview server. All six ports move

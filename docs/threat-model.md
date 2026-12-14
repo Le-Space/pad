@@ -5,10 +5,9 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is (2026-12-14):** a scaffold. There is no pad to type into
-> yet. What follows describes milestone 1 as it is designed, and this page
-> changes in the same pull request as the code it describes. Only one line
-> below is already true of the code: the Content Security Policy.
+> **Where the code is:** milestone 1. This page describes that, and changes in
+> the same pull request as the code it describes. The table at the end says
+> what the later milestones are planned to change; none of that is built.
 
 The short version until milestone 4: **treat everything you write as public,
 and editable by anyone who has or guesses the project's three words.**
@@ -18,14 +17,14 @@ security@le-space.de.
 
 ## What is at stake
 
-| Asset               | Until the milestone that changes it                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                        |
-| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                        |
-| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.** |
-| The author key      | A software key OrbitDB generates. Nobody is asked who they are.                                                                      |
-| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                    |
-| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                       |
+| Asset               | Until the milestone that changes it                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                                                                               |
+| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                                                                               |
+| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.**                                                        |
+| The author key      | A software key OrbitDB generates. Nobody is asked who they are. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. |
+| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                           |
+| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                              |
 
 ## Who is involved, and what each one can do
 
@@ -40,6 +39,12 @@ security@le-space.de.
   and can stop serving. It cannot write under another peer's key.
 - **A peer you connect to directly.** WebRTC hands it your IP address. That is
   what a direct connection is.
+- **Every other browser on the same relay.** Browsers find each other through
+  one announcement channel the relay forwards, and it is the same channel for
+  every app that uses this relay. pad connects to whoever announces there, not
+  only to browsers in your project. They learn your peer ID and your IP
+  address, and that you were online; a project's text they get only by asking
+  for the project. ([#7](https://github.com/Le-Space/pad/issues/7))
 - **STUN servers.** Finding a route out of your network asks public STUN
   servers (Google, Twilio) for your address as seen from outside. They learn
   your IP, not your text.
@@ -53,9 +58,16 @@ security@le-space.de.
 
 ## What milestone 1 protects against
 
+- **Connecting before you were told.** The page contacts no relay and stores
+  nothing until the start screen was answered, and that screen says what
+  follows: public, editable, your IP address visible to the relay and to
+  other browsers.
 - **A foreign script in the page.** A Content Security Policy from the first
   commit: scripts only from the page's own origin, plus the hash of the one
-  inline script the framework writes. This is in the code today.
+  inline script the framework writes. What is published may connect to TLS
+  hosts only, and the deploy checks that.
+- **The project's name reaching the server that delivers the page.** The three
+  words travel in the link's fragment, which a browser does not send.
 - **Reading the traffic on the way.** Connections between peers are encrypted
   (Noise on libp2p connections, DTLS on WebRTC), and a browser may not open an
   unencrypted WebSocket from an HTTPS page. An observer on the network sees
@@ -68,24 +80,31 @@ security@le-space.de.
   looking for.
 - **Leaving traces after a session, in memory mode.** Text, blocks and the
   author key live in memory; a reload starts with a fresh key.
-- **Text that tries to become code.** A sheet is shown as text, never as
-  markup.
+- **Text that tries to become code.** A sheet and its title are shown as text,
+  never as markup.
+- **An entry that is no entry.** Anyone may append anything. What is not a
+  version 1 entry, names no valid sheet, carries more than 256 KiB or is no
+  Yjs update is skipped, and the sheets stay as they were.
 
 ## What it cannot protect against
 
 - **Anyone reading your sheets.** No encryption before milestone 4. Do not type
   anything you would not put on a public notice board.
-- **Anyone changing or emptying them.** No access control. From milestone 2 a
-  version can be restored, by anyone, and emptied again, by anyone.
+- **Anyone changing or emptying them.** No access control. Anyone can also add
+  sheets and rename them. Every earlier state stays in the log, but nothing in
+  the app shows or restores it before milestone 2; after that anyone can
+  restore, and anyone can empty again.
 - **Not knowing who wrote what.** Before milestone 3 an entry is signed by a
   key that was generated a moment ago and belongs to nobody in particular. The
   signature proves "the same browser session", never "Alice".
-- **A wrong time on an entry.** The time shown in the timeline is the author's
-  own clock, as the author states it. It is not proven, in any milestone.
-- **Flooding.** Any peer may append as much as it likes, including entries that
-  are no valid update; those are skipped, but they are stored and fetched. The
-  relay limits connections and requests per IP; a project has no limit of its
-  own.
+- **A wrong time on an entry.** The time an entry states is its author's own
+  clock. It decides the order of the sheets today and is what the timeline
+  will show; it is not proven, in any milestone. An entry that states an
+  early time puts its sheet first.
+- **Flooding.** Any peer may append as much as it likes. An entry that is
+  skipped is still stored and fetched, and a valid one may be large: one entry
+  is bounded, a sheet and a project are not. A new device verifies every entry
+  before it shows text. The relay limits connections and requests per IP.
 - **Taking something back.** A sentence you deleted is gone from the sheet and
   still in its history, in every copy others hold. That stays true with
   encryption, for everyone who has the key.

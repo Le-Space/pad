@@ -142,6 +142,41 @@ while a restore happens is kept, since the restore is an ordinary update.
 With sealed entries (milestone 4) an old version is readable only with the key
 of its time.
 
+## As built in milestone 1
+
+| What                        | Where                        |
+| --------------------------- | ---------------------------- |
+| The link                    | `src/lib/project/link.js`    |
+| What an entry says          | `src/lib/project/entry.js`   |
+| Sheets folded from entries  | `src/lib/project/sheets.js`  |
+| The log, in both directions | `src/lib/project/project.js` |
+| The node                    | `src/lib/p2p/node.js`        |
+| The editor                  | `src/lib/ui/Editor.svelte`   |
+
+Decided while building:
+
+- **The editor is CodeMirror 6 with `y-codemirror.next`**, used as a plain
+  text field and without an awareness channel. Author colours (milestone 3)
+  need coloured ranges, which a `<textarea>` cannot draw.
+- **An entry is written at a pause in typing**: 0.4 s after the last
+  keystroke, and no later than 2 s after the first. A title and the text
+  typed right after it are one entry.
+- **An entry carries at most 256 KiB**, and a reader skips a larger one. So
+  the editor refuses a single change of more than 40,000 characters, and what
+  is written is split to fit.
+- **OrbitDB announces only the entry it was handed.** What it fetched on the
+  way to connect that entry to the log arrives without an event, so each
+  announcement is followed back until it meets what is already applied.
+- **Whoever starts a project writes its first sheet; whoever opens a link
+  waits.** A browser that opens a link cannot know whether the project is
+  empty or has not arrived yet, so it creates nothing on its own.
+- **The database is named `pad-v1-<words>`**, type `events`, open to all. Its
+  address follows from that alone.
+
+Each spec says at its top which path it measures:
+`e2e/two-browsers.spec.js` a direct connection between two browsers,
+`e2e/fresh-device.spec.js` the relay as the only holder of the data.
+
 ## What "simple" leaves out
 
 Plain text. No formatting, no comments, no plugins, no chat. The two things a
