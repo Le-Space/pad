@@ -5,6 +5,7 @@
 	import { tick as nextPaint } from 'svelte';
 	import { buildHash, buildLink, parseLink } from '$lib/project/link.js';
 	import Editor from './Editor.svelte';
+	import History from './History.svelte';
 
 	/**
 	 * @type {{
@@ -40,11 +41,15 @@
 	});
 	const active = $derived(activeId ? project.sheets.get(activeId) : undefined);
 
+	/** Whether the versions of the sheet are on screen in place of the sheet. */
+	let inHistory = $state(false);
+
 	/** @param {string} id */
 	function choose(id) {
 		asked = null;
 		chosen = id;
 		renaming = null;
+		inHistory = false;
 	}
 
 	// The address names the sheet on screen, so that copying it from the
@@ -179,11 +184,23 @@
 			>
 				Rename
 			</button>
+			<button
+				class="px-2 py-1 text-sm text-link underline"
+				aria-pressed={inHistory}
+				onclick={() => (inHistory = !inHistory)}
+				data-testid="history-open"
+			>
+				Versions
+			</button>
 		{/if}
 	</nav>
 
 	<main class="mt-3 rounded-xl border border-border bg-surface">
-		{#if active}
+		{#if active && inHistory}
+			{#key active.id}
+				<History {project} sheet={active.id} {changes} onClose={() => (inHistory = false)} />
+			{/key}
+		{:else if active}
 			{#key active.id}
 				<Editor text={active.text} {onRefused} />
 			{/key}
