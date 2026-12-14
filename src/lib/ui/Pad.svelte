@@ -1,0 +1,206 @@
+<script>
+	/**
+	 * An open project: its name and link, its sheets, and the one being written.
+	 */
+	import { tick as nextPaint } from 'svelte';
+	import { buildHash, buildLink, parseLink } from '$lib/project/link.js';
+	import Editor from './Editor.svelte';
+
+	/**
+	 * @type {{
+	 *   session: Awaited<ReturnType<typeof import('$lib/session.js').openSession>>,
+	 *   changes: number,
+	 *   wanted: string | null
+	 * }}
+	 */
+	let { session, changes, wanted } = $props();
+
+	const project = session.project;
+
+	// `changes` counts what the project reported; reading it is what makes
+	// these follow a document that Svelte cannot see into.
+	const sheets = $derived.by(() => {
+		void changes;
+		return project.sheets.list();
+	});
+	const status = $derived.by(() => {
+		void changes;
+		return session.status();
+	});
+
+	/** @type {string | null} */
+	let chosen = $state(null);
+	/** The sheet a link asked for, until it has been shown once or somebody chose another. */
+	let asked = $state(wanted);
+
+	const activeId = $derived.by(() => {
+		if (asked && sheets.some((sheet) => sheet.id === asked)) return asked;
+		if (chosen && sheets.some((sheet) => sheet.id === chosen)) return chosen;
+		return sheets[0]?.id ?? null;
+	});
+	const active = $derived(activeId ? project.sheets.get(activeId) : undefined);
+
+	/** @param {string} id */
+	function choose(id) {
+		asked = null;
+		chosen = id;
+		renaming = null;
+	}
+
+	// The address names the sheet on screen, so that copying it from the
+	// address bar gives the same link as the button.
+	$effect(() => {
+		const hash = buildHash({ words: project.words, sheet: activeId });
+		if (location.hash !== hash) history.replaceState(history.state, '', hash);
+	});
+
+	function onHashChange() {
+		const link = parseLink(location.hash);
+		// Another project is another log: start over rather than swap it under
+		// an open editor.
+		if (link.words !== project.words) location.reload();
+		else if (link.sheet && project.sheets.get(link.sheet)) choose(link.sheet);
+	}
+
+	function addSheet() {
+		choose(project.addSheet(`Sheet ${sheets.length + 1}`));
+	}
+
+	/** @type {string | null} */
+	let renaming = $state(null);
+	let draft = $state('');
+	/** @type {HTMLInputElement | null} */
+	let titleInput = $state(null);
+
+	/** @param {{ id: string, title: string }} sheet */
+	async function startRenaming(sheet) {
+		renaming = sheet.id;
+		draft = sheet.title;
+		await nextPaint();
+		titleInput?.select();
+	}
+
+	function finishRenaming() {
+		if (renaming && draft.trim()) project.sheets.rename(renaming, draft);
+		renaming = null;
+	}
+
+	let copied = $state(false);
+	async function copyLink() {
+		await navigator.clipboard.writeText(buildLink({ words: project.words, sheet: activeId }));
+		copied = true;
+		setTimeout(() => (copied = false), 2_000);
+	}
+
+	let refused = $state(false);
+	function onRefused() {
+		refused = true;
+		setTimeout(() => (refused = false), 6_000);
+	}
+</script>
+
+<svelte:window onhashchange={onHashChange} onpagehide={() => void project.flush()} />
+
+<div class="mx-auto max-w-4xl px-4 pb-10">
+	<header class="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+		<span class="text-xl font-semibold text-heading">pad</span>
+		<span
+			class="rounded-md border border-border bg-surface px-2 py-1 font-mono text-sm text-heading"
+			title="The name of this project. Anyone who has it can read and write."
+			data-testid="project-words">{project.words}</span
+		>
+		<button
+			class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
+			onclick={copyLink}
+			data-testid="copy-link"
+		>
+			{copied ? 'Copied' : 'Copy link'}
+		</button>
+		<p class="ml-auto flex flex-wrap gap-x-3 text-sm text-faint" aria-live="polite">
+			<span data-testid="status-relay" data-connected={status.relay}>
+				{status.relay ? 'Relay connected' : 'No relay'}
+			</span>
+			<span data-testid="status-others" data-count={status.others}>
+				{status.others === 0
+					? 'Nobody else here'
+					: status.others === 1
+						? '1 other here'
+						: `${status.others} others here`}
+			</span>
+			<span data-testid="status-saving" data-saving={status.saving}>
+				{status.saving ? 'Saving…' : 'Saved'}
+			</span>
+		</p>
+	</header>
+
+	<nav class="flex flex-wrap items-center gap-2" aria-label="Sheets">
+		{#each sheets as sheet (sheet.id)}
+			{#if renaming === sheet.id}
+				<input
+					class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
+					bind:this={titleInput}
+					bind:value={draft}
+					maxlength="80"
+					aria-label="Title of this sheet"
+					onblur={finishRenaming}
+					onkeydown={(event) => {
+						if (event.key === 'Enter') finishRenaming();
+						if (event.key === 'Escape') renaming = null;
+					}}
+					data-testid="sheet-title-input"
+				/>
+			{:else}
+				<button
+					class={sheet.id === activeId
+						? 'rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading'
+						: 'rounded-md border border-border px-3 py-1 text-sm text-text'}
+					aria-current={sheet.id === activeId ? 'page' : undefined}
+					onclick={() => choose(sheet.id)}
+					ondblclick={() => startRenaming(sheet)}
+					data-testid="sheet-tab"
+					data-sheet={sheet.id}
+				>
+					{sheet.title || 'Untitled'}
+				</button>
+			{/if}
+		{/each}
+		<button
+			class="rounded-md border border-dashed border-border px-3 py-1 text-sm text-heading"
+			onclick={addSheet}
+			data-testid="add-sheet"
+		>
+			+ Sheet
+		</button>
+		{#if active && renaming !== active.id}
+			<button
+				class="px-2 py-1 text-sm text-link underline"
+				onclick={() => startRenaming({ id: active.id, title: project.sheets.titleOf(active.id) })}
+				data-testid="rename-sheet"
+			>
+				Rename
+			</button>
+		{/if}
+	</nav>
+
+	<main class="mt-3 rounded-xl border border-border bg-surface">
+		{#if active}
+			{#key active.id}
+				<Editor text={active.text} {onRefused} />
+			{/key}
+		{:else}
+			<div class="p-6" data-testid="no-sheets">
+				<p class="text-heading">Nothing has arrived for this project yet.</p>
+				<p class="mt-1 text-sm">
+					If others have written here, their sheets appear as soon as this browser reaches them or
+					the relay. If the project is new, add the first sheet.
+				</p>
+			</div>
+		{/if}
+	</main>
+
+	{#if refused}
+		<p class="mt-2 text-sm text-alert" role="alert" data-testid="too-much">
+			That was too much at once and was not added. Paste it in smaller parts.
+		</p>
+	{/if}
+</div>

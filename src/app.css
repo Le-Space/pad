@@ -12,6 +12,9 @@
 	--faint: #5f6c85; /* AA on every light surface */
 	--coral: #e8503f;
 	--cyan: #0e86c4;
+	/* Text colours: coral and cyan are accents and too light for text on white. */
+	--alert: #b42318;
+	--link: #0a6a9c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,6 +28,8 @@
 		--faint: #838ea3; /* AA on every dark surface */
 		--coral: #ff6b5b;
 		--cyan: #58c7f3;
+		--alert: #ff8f82;
+		--link: #58c7f3;
 	}
 }
 
@@ -38,6 +43,8 @@
 	--color-faint: var(--faint);
 	--color-coral: var(--coral);
 	--color-cyan: var(--cyan);
+	--color-alert: var(--alert);
+	--color-link: var(--link);
 }
 
 html {

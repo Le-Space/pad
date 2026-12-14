@@ -1,0 +1,81 @@
+# The suite, in one place, for everything that wants to run it:
+#
+#   - `pull_request`, so a change is measured before it lands
+#   - `workflow_call`, so `deploy.yml` gates on exactly the same job
+name: Tests
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  workflow_call:
+
+# A pull request that is pushed to twice does not need the first run to finish.
+# Called from `deploy.yml` the event is `push` and the group is the commit, so a
+# deploy is never cancelled by anything, including a later one.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.head_ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      # Must match `@playwright/test` in package.json: the image ships the
+      # browsers for exactly its own version. The step below says so in a
+      # sentence when it does not.
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      # The version comes from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          cache: pnpm
+      # Frozen: a lockfile regenerated in passing lifts transitive libp2p
+      # packages nobody measured.
+      - run: pnpm install --frozen-lockfile
+
+      - name: The image has to match the dependency
+        shell: bash
+        run: |
+          installed="$(node -p "require('@playwright/test/package.json').version")"
+          image="$(pnpm exec playwright --version | awk '{print $2}')"
+          if [ "$installed" != "$image" ]; then
+            echo "::error::@playwright/test is $installed but this container ships browsers for $image. Update the image tag in .github/workflows/tests.yml to v$installed-noble."
+            exit 1
+          fi
+          echo "Playwright $installed, browsers to match."
+
+      - name: The OrbitDB patch is applied
+        shell: bash
+        run: |
+          n="$(grep -c handleConnectionOpen node_modules/@orbitdb/core/src/sync.js || true)"
+          if [ "$n" != "3" ]; then
+            echo "::error::patches/@orbitdb__core@4.0.2.patch is not applied (found $n of 3 markers). Without it two browsers do not exchange heads."
+            exit 1
+          fi
+
+      - run: pnpm run lint
+      - run: pnpm run check
+      - run: pnpm run test:unit
+
+      # Starts its own relay and preview server. A test that only passes on its
+      # retry fails this step (`failOnFlakyTests`), so green means every test
+      # passed on its first try.
+      - name: Browser specs
+        run: pnpm exec playwright test --project=chromium
+
+      # What the page looked like when it failed, and what the relay said.
+      - name: Keep the evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            e2e/relay.log
+          retention-days: 7

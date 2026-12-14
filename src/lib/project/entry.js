@@ -1,0 +1,86 @@
+/**
+ * What one entry in a project's log says.
+ *
+ *     { v: 1, sheet: 'k3x9p2mwq1', update: Uint8Array, at: 1765700000000 }
+ *
+ * One Yjs update for exactly one sheet. OrbitDB wraps it in its own frame
+ * (signature, clock, back-references); this is only the value.
+ *
+ * Anyone may append to an open project, so everything read from the log
+ * passes `readEntry` first, and what it refuses is skipped. Refusing is all
+ * this can do: the entry stays in the log and is still stored and fetched.
+ */
+
+export const ENTRY_VERSION = 1;
+
+/**
+ * The most one entry may carry. A reader refuses more, so a writer must never
+ * produce more: `project.js` splits what it writes, and the editor refuses a
+ * single paste that could not fit (`MAX_INSERT_CHARS`).
+ */
+export const MAX_UPDATE_BYTES = 256 * 1024;
+
+/**
+ * The most the editor accepts in one change. 40,000 UTF-16 units are at most
+ * 120 KiB of UTF-8, which leaves room for Yjs's own bytes within one entry.
+ */
+export const MAX_INSERT_CHARS = 40_000;
+
+const SHEET_ID = /^[a-z0-9]{6,24}$/;
+
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+export function isSheetId(value) {
+	return typeof value === 'string' && SHEET_ID.test(value);
+}
+
+/**
+ * A new sheet's id: ten characters, about 51 bits. Random rather than
+ * counted, because two browsers add sheets without asking each other.
+ *
+ * @returns {string}
+ */
+export function newSheetId() {
+	const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+	const values = crypto.getRandomValues(new Uint8Array(10));
+	// 252 is the largest multiple of 36 a byte can hold; above it the modulo
+	// would favour the first letters.
+	return Array.from(values, (value) => {
+		let v = value;
+		while (v >= 252) v = crypto.getRandomValues(new Uint8Array(1))[0];
+		return alphabet[v % 36];
+	}).join('');
+}
+
+/**
+ * @param {string} sheet
+ * @param {Uint8Array} update a Yjs update
+ * @param {number} [at] when, by this browser's clock
+ */
+export function makeEntry(sheet, update, at = Date.now()) {
+	if (!isSheetId(sheet)) throw new TypeError(`Not a sheet id: ${String(sheet)}`);
+	if (!(update instanceof Uint8Array)) throw new TypeError('An update is bytes.');
+	if (update.byteLength > MAX_UPDATE_BYTES) {
+		throw new RangeError(`An entry carries at most ${MAX_UPDATE_BYTES} bytes.`);
+	}
+	return { v: ENTRY_VERSION, sheet, update, at };
+}
+
+/**
+ * @param {unknown} value what a log entry carries
+ * @returns {{ sheet: string, update: Uint8Array, at: number } | null} null for anything that is not a version 1 entry
+ */
+export function readEntry(value) {
+	if (value == null || typeof value !== 'object') return null;
+
+	const { v, sheet, update, at } = /** @type {Record<string, unknown>} */ (value);
+	if (v !== ENTRY_VERSION) return null;
+	if (!isSheetId(sheet)) return null;
+	if (!(update instanceof Uint8Array)) return null;
+	if (update.byteLength === 0 || update.byteLength > MAX_UPDATE_BYTES) return null;
+	if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+
+	return { sheet, update, at };
+}
