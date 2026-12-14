@@ -4,10 +4,11 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 1.** A project with several sheets behind a link, and
-> two browsers writing on it together. Versions, passkeys, encryption and the
-> archive are the milestones below. Every push to `main` is tested, published
-> to Aleph IPFS and linked to <https://pad.le-space.de>.
+> **Status: milestone 2.** A project with several sheets behind a link, two
+> browsers writing on it together, and every save a version that can be looked
+> at and restored. Passkeys, encryption and the archive are the milestones
+> below. Every push to `main` is tested, published to Aleph IPFS and linked to
+> <https://pad.le-space.de>.
 
 Until encryption arrives with milestone 4, **everything written into a project
 is public and editable by anyone who has or guesses its three words.** What
@@ -33,9 +34,9 @@ that a new device does not wait for a project's whole history.
   `#pad=coral-valle-mar`.
 - **A sheet** is a Yjs document. Every save appends one signed Yjs update to
   the project's log; the text on screen is the log, folded.
-- **A version** is an entry, named by its hash. Restoring one appends an entry
-  and rewrites nothing. (Every save is already a version; showing and
-  restoring them is milestone 2.)
+- **A version** is an entry, named by its hash. What the sheet said then is
+  what the entries before it fold to. Restoring one appends entries and
+  rewrites nothing.
 
 Why these, what the alternatives were and what they cost in bytes and
 milliseconds: [docs/design.md](docs/design.md).

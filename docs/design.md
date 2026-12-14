@@ -177,6 +177,34 @@ Each spec says at its top which path it measures:
 `e2e/two-browsers.spec.js` a direct connection between two browsers,
 `e2e/fresh-device.spec.js` the relay as the only holder of the data.
 
+## As built in milestone 2
+
+`src/lib/project/history.js` (what came before an entry, the order of
+versions, the change a restore makes), `versions`, `versionAt` and `restore`
+in `project.js`, and `src/lib/ui/History.svelte`.
+
+- **Every entry is a version.** Nothing is grouped or thinned out; the list
+  shows a hundred at a time.
+- **The order is the log's clock**, then whose clock it was, then the hash.
+  The time an entry states is shown and decides nothing.
+- **A version's text is read from the log when it is asked for**: the entry's
+  back-references are followed to the start, the updates of that one sheet
+  are folded, and nothing is kept. That costs a walk and no storage.
+- **A restore is an edit.** It replaces the stretch in which the sheet and
+  the version differ and leaves alone what they share at the start and at the
+  end, so what somebody types elsewhere at that moment is not in its way. It
+  is written in pieces of at most 40,000 characters, like typing.
+- **A restore says what it restores** (`restores: <hash>` on its entries).
+  That is its author's statement: the entry is an update like any other, and
+  a browser from milestone 1 reads it as one.
+- **The text is restored, the title is not.** A title is a version too, but
+  going back to a text should not rename the sheet.
+- **There is no undo for a restore other than another restore.** The text
+  before it is a version, and the newest one below the restore.
+
+`e2e/versions.spec.js` measures it over a direct connection between two
+browsers, and its last test with the relay as the only holder.
+
 ## What "simple" leaves out
 
 Plain text. No formatting, no comments, no plugins, no chat. The two things a

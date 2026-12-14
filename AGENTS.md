@@ -67,6 +67,12 @@ which must print 3.
 
 ## Tests
 
+- **What the relay holds is asked per entry.** Its record of a database
+  (`GET /pinning/databases`, `lastRecord`) is taken when it first syncs that
+  database and keeps naming that entry, whatever is written afterwards. A spec
+  that lets the authors leave waits with `relayHoldsWhatThisBrowserHas`
+  (`POST /pinning/has-entry` for each of the browser's newest entries). The
+  app itself never calls `/pinning/*`.
 - Unit tests run in Chromium (`pnpm test:unit`), next to the modules they test.
   The browser suite (`pnpm test:e2e`) reads the app through `window.__padE2E`,
   which exists only in a build made for the tests and only once a project is
