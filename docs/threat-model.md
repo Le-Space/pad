@@ -5,7 +5,7 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is:** milestone 1. This page describes that, and changes in
+> **Where the code is:** milestone 2. This page describes that, and changes in
 > the same pull request as the code it describes. The table at the end says
 > what the later milestones are planned to change; none of that is built.
 
@@ -90,24 +90,29 @@ security@le-space.de.
 
 - **Anyone reading your sheets.** No encryption before milestone 4. Do not type
   anything you would not put on a public notice board.
-- **Anyone changing or emptying them.** No access control. Anyone can also add
-  sheets and rename them. Every earlier state stays in the log, but nothing in
-  the app shows or restores it before milestone 2; after that anyone can
-  restore, and anyone can empty again.
+- **Anyone changing or emptying them.** No access control. Anyone can add
+  sheets, rename them, empty them, and restore any version of them. Nothing
+  is lost by any of this, since every earlier state stays a version; but
+  nothing stops it from happening again either.
+- **A restore that is none.** "Says it restores …" in the list of versions is
+  what the entry's author states. The entry is an update like any other and
+  can change the sheet to anything.
 - **Not knowing who wrote what.** Before milestone 3 an entry is signed by a
   key that was generated a moment ago and belongs to nobody in particular. The
-  signature proves "the same browser session", never "Alice".
-- **A wrong time on an entry.** The time an entry states is its author's own
-  clock. It decides the order of the sheets today and is what the timeline
-  will show; it is not proven, in any milestone. An entry that states an
-  early time puts its sheet first.
+  signature proves "the same browser session", never "Alice". The few
+  characters shown after "by" in the list of versions are the end of that
+  key's identity and name nobody.
+- **A wrong time on an entry.** The time shown with a version is its author's
+  own clock, as the author states it. It is not proven, in any milestone. The
+  order of the versions does not depend on it; the order of the sheets does,
+  and an entry that states an early time puts its sheet first.
 - **Flooding.** Any peer may append as much as it likes. An entry that is
   skipped is still stored and fetched, and a valid one may be large: one entry
   is bounded, a sheet and a project are not. A new device verifies every entry
   before it shows text. The relay limits connections and requests per IP.
 - **Taking something back.** A sentence you deleted is gone from the sheet and
-  still in its history, in every copy others hold. That stays true with
-  encryption, for everyone who has the key.
+  still in its versions, where anyone with the link reads it, in every copy
+  others hold. That stays true with encryption, for everyone who has the key.
 - **A tampered build.** Nothing compares the build the domain serves with a
   published one. Your own Kubo node or IPFS Companion fetches by CID instead of
   trusting a gateway.
@@ -116,7 +121,11 @@ security@le-space.de.
   the profile has the project and can write as that browser.
 - **Losing the project.** In memory mode nothing survives a reload on your
   side; the project exists only as long as a relay or another peer holds it.
-  Keep anything you would be sorry to lose somewhere else as well.
+  "Saved" means written to this browser's log, and "Relay connected" that a
+  connection exists. Neither says that the relay holds the project, and a
+  relay that failed to open it does not try again
+  ([#9](https://github.com/Le-Space/pad/issues/9)). Keep anything you would
+  be sorry to lose somewhere else as well.
 
 ## What the milestones change
 

@@ -50,12 +50,17 @@ jobs:
           fi
           echo "Playwright $installed, browsers to match."
 
-      - name: The OrbitDB patch is applied
+      - name: The OrbitDB patch is applied, and there is one OrbitDB
         shell: bash
         run: |
+          copies="$(grep -o '@orbitdb/core@[0-9][0-9.]*' pnpm-lock.yaml | sort -u | tr '\n' ' ')"
+          if [ "$copies" != "@orbitdb/core@4.0.4 " ]; then
+            echo "::error::The lockfile holds more than the one patched OrbitDB: $copies. The relay the tests start would run an unpatched copy."
+            exit 1
+          fi
           n="$(grep -c handleConnectionOpen node_modules/@orbitdb/core/src/sync.js || true)"
           if [ "$n" != "3" ]; then
-            echo "::error::patches/@orbitdb__core@4.0.2.patch is not applied (found $n of 3 markers). Without it two browsers do not exchange heads."
+            echo "::error::patches/@orbitdb__core@4.0.4.patch is not applied (found $n of 3 markers). Without it two browsers do not exchange heads."
             exit 1
           fi
 

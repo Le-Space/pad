@@ -6,7 +6,9 @@ packages:
 overrides:
   # One gossipsub for the app and for the relay the tests start.
   '@libp2p/gossipsub': 16.1.0
-  'orbitdb-relay>@orbitdb/core': 4.0.2
+  # One OrbitDB for the app, for the relay the tests start and for what the
+  # relay brings along. A second copy would be an unpatched one.
+  '@orbitdb/core': 4.0.4
 
 onlyBuiltDependencies:
   - esbuild
@@ -14,8 +16,11 @@ onlyBuiltDependencies:
   - classic-level
 
 # The heads exchange: without this patch a peer that subscribed before the
-# other started never exchanges heads, and a peer first met over a circuit
-# never retries once the direct connection opens (orbitdb/orbitdb#1255, #1260).
-# Copied unchanged from Le-Space/simple-todo@dc4ae8d.
+# other started never exchanges heads, and nothing tries again once the direct
+# connection to a peer first met over a circuit opens (orbitdb/orbitdb#1255,
+# #1260). 4.0.4 does not contain it.
+# Ported from the 4.0.2 patch of Le-Space/simple-todo@dc4ae8d: the same code,
+# on top of what 4.0.4 changed in the same places (the heads protocol may now
+# run on a limited connection, and its handler is registered first upstream).
 patchedDependencies:
-  '@orbitdb/core@4.0.2': patches/@orbitdb__core@4.0.2.patch
+  '@orbitdb/core@4.0.4': patches/@orbitdb__core@4.0.4.patch

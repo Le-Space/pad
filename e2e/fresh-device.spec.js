@@ -3,7 +3,7 @@ import {
 	ask,
 	connectionsToOthers,
 	openProject,
-	relayRecord,
+	relayHoldsWhatThisBrowserHas,
 	startProject,
 	textOf,
 	type
@@ -27,7 +27,7 @@ test('a browser that opens the link after the author left gets the text from the
 	await type(alice, 'And a second sheet.');
 	await ask(alice, 'settled');
 
-	const { address, entries } = await ask(alice, 'getProject');
+	const { entries } = await ask(alice, 'getProject');
 	const heads = await ask(alice, 'getHeads');
 	// One entry per sheet at least: a title and what was typed right after it
 	// are one pause of typing, and so one entry.
@@ -35,13 +35,7 @@ test('a browser that opens the link after the author left gets the text from the
 
 	// The relay holds a new database only some time after it first saw it.
 	// Closing the author before that would test nothing but an empty project.
-	// So wait until the newest entry the relay names is the author's newest.
-	await expect
-		.poll(async () => heads.includes((await relayRecord(address))?.lastRecord?.hash), {
-			timeout: 120_000,
-			intervals: [1_000]
-		})
-		.toBe(true);
+	await relayHoldsWhatThisBrowserHas(alice);
 
 	await aliceContext.close();
 

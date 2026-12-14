@@ -6,6 +6,13 @@
  * One Yjs update for exactly one sheet. OrbitDB wraps it in its own frame
  * (signature, clock, back-references); this is only the value.
  *
+ * An entry written by a restore also says which version it went back to:
+ *
+ *     { …, restores: 'zdpuAm…' }
+ *
+ * That is its author's statement and nothing more. The entry is an update
+ * like any other, and nothing checks that it leads to that version.
+ *
  * Anyone may append to an open project, so everything read from the log
  * passes `readEntry` first, and what it refuses is skipped. Refusing is all
  * this can do: the entry stays in the log and is still stored and fetched.
@@ -54,33 +61,49 @@ export function newSheetId() {
 	}).join('');
 }
 
+// An entry's hash as OrbitDB writes it: a CID in base58btc.
+const ENTRY_HASH = /^z[1-9A-HJ-NP-Za-km-z]{20,120}$/;
+
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+export function isEntryHash(value) {
+	return typeof value === 'string' && ENTRY_HASH.test(value);
+}
+
 /**
  * @param {string} sheet
  * @param {Uint8Array} update a Yjs update
  * @param {number} [at] when, by this browser's clock
+ * @param {{ restores?: string | null }} [says] the version this entry goes back to, if it is a restore
  */
-export function makeEntry(sheet, update, at = Date.now()) {
+export function makeEntry(sheet, update, at = Date.now(), { restores } = {}) {
 	if (!isSheetId(sheet)) throw new TypeError(`Not a sheet id: ${String(sheet)}`);
 	if (!(update instanceof Uint8Array)) throw new TypeError('An update is bytes.');
 	if (update.byteLength > MAX_UPDATE_BYTES) {
 		throw new RangeError(`An entry carries at most ${MAX_UPDATE_BYTES} bytes.`);
 	}
-	return { v: ENTRY_VERSION, sheet, update, at };
+	if (restores == null) return { v: ENTRY_VERSION, sheet, update, at };
+	if (!isEntryHash(restores)) throw new TypeError(`Not an entry's hash: ${String(restores)}`);
+	return { v: ENTRY_VERSION, sheet, update, at, restores };
 }
 
 /**
  * @param {unknown} value what a log entry carries
- * @returns {{ sheet: string, update: Uint8Array, at: number } | null} null for anything that is not a version 1 entry
+ * @returns {{ sheet: string, update: Uint8Array, at: number, restores: string | null } | null} null for anything that is not a version 1 entry
  */
 export function readEntry(value) {
 	if (value == null || typeof value !== 'object') return null;
 
-	const { v, sheet, update, at } = /** @type {Record<string, unknown>} */ (value);
+	const { v, sheet, update, at, restores } = /** @type {Record<string, unknown>} */ (value);
 	if (v !== ENTRY_VERSION) return null;
 	if (!isSheetId(sheet)) return null;
 	if (!(update instanceof Uint8Array)) return null;
 	if (update.byteLength === 0 || update.byteLength > MAX_UPDATE_BYTES) return null;
 	if (typeof at !== 'number' || !Number.isFinite(at)) return null;
 
-	return { sheet, update, at };
+	// The update is what counts. A statement about it that makes no sense is
+	// dropped, and the update is still read.
+	return { sheet, update, at, restores: isEntryHash(restores) ? restores : null };
 }

@@ -4,10 +4,11 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 1.** A project with several sheets behind a link, and
-> two browsers writing on it together. Versions, passkeys, encryption and the
-> archive are the milestones below. Every push to `main` is tested, published
-> to Aleph IPFS and linked to <https://pad.le-space.de>.
+> **Status: milestone 2.** A project with several sheets behind a link, two
+> browsers writing on it together, and every save a version that can be looked
+> at and restored. Passkeys, encryption and the archive are the milestones
+> below. Every push to `main` is tested, published to Aleph IPFS and linked to
+> <https://pad.le-space.de>.
 
 Until encryption arrives with milestone 4, **everything written into a project
 is public and editable by anyone who has or guesses its three words.** What
@@ -33,9 +34,9 @@ that a new device does not wait for a project's whole history.
   `#pad=coral-valle-mar`.
 - **A sheet** is a Yjs document. Every save appends one signed Yjs update to
   the project's log; the text on screen is the log, folded.
-- **A version** is an entry, named by its hash. Restoring one appends an entry
-  and rewrites nothing. (Every save is already a version; showing and
-  restoring them is milestone 2.)
+- **A version** is an entry, named by its hash. What the sheet said then is
+  what the entries before it fold to. Restoring one appends entries and
+  rewrites nothing.
 
 Why these, what the alternatives were and what they cost in bytes and
 milliseconds: [docs/design.md](docs/design.md).
@@ -64,17 +65,17 @@ pad is one package and shares no code at build time. What it has in common with
 [Le-Space/simple-todo](https://github.com/Le-Space/simple-todo) was copied from
 commit `dc4ae8d`:
 
-| Here                                 | From simple-todo                                  | Changed                                                               |
-| ------------------------------------ | ------------------------------------------------- | --------------------------------------------------------------------- |
-| `src/lib/net/`                       | `packages/net/src/`                               | one import path, the storage key prefix                               |
-| `src/lib/p2p/node.js`                | `apps/collab01/src/lib/p2p.js`                    | dialling and relay reservation kept; the todo database and forms gone |
-| `src/lib/storage/`                   | `packages/todo/src/` (storage choice)             | names start with `pad`; OrbitDB's memory storage is loaded on demand  |
-| `src/lib/words/`                     | `packages/todo/src/spanish-mnemonic.js`           | storage key prefix, one unused constant removed                       |
-| `e2e/support/start-e2e-server.mjs`   | `packages/e2e-kit/src/`                           | its own ports, no `chapter.json`                                      |
-| `tools/aleph/`                       | `tools/aleph/` and `packages/net/src/`            | two import paths                                                      |
-| `patches/@orbitdb__core@4.0.2.patch` | `patches/`                                        | nothing                                                               |
-| the policy in `svelte.config.js`     | `apps/archived01/svelte.config.js`                | nothing but the comments                                              |
-| the versions in `package.json`       | what `apps/collab01` resolves in `pnpm-lock.yaml` | pinned exactly                                                        |
+| Here                                 | From simple-todo                                  | Changed                                                                   |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------- |
+| `src/lib/net/`                       | `packages/net/src/`                               | one import path, the storage key prefix                                   |
+| `src/lib/p2p/node.js`                | `apps/collab01/src/lib/p2p.js`                    | dialling and relay reservation kept; the todo database and forms gone     |
+| `src/lib/storage/`                   | `packages/todo/src/` (storage choice)             | names start with `pad`; OrbitDB's memory storage is loaded on demand      |
+| `src/lib/words/`                     | `packages/todo/src/spanish-mnemonic.js`           | storage key prefix, one unused constant removed                           |
+| `e2e/support/start-e2e-server.mjs`   | `packages/e2e-kit/src/`                           | its own ports, no `chapter.json`                                          |
+| `tools/aleph/`                       | `tools/aleph/` and `packages/net/src/`            | two import paths                                                          |
+| `patches/@orbitdb__core@4.0.4.patch` | `patches/` (for 4.0.2)                            | ported to OrbitDB 4.0.4: the same code on top of what 4.0.4 changed there |
+| the policy in `svelte.config.js`     | `apps/archived01/svelte.config.js`                | nothing but the comments                                                  |
+| the versions in `package.json`       | what `apps/collab01` resolves in `pnpm-lock.yaml` | pinned exactly                                                            |
 
 ## Built on
 

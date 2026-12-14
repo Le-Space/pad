@@ -37,8 +37,8 @@ networking is used: no provider, no WebSocket or WebRTC connector.
 
 How an entry travels: a new one is published whole on the database's gossipsub
 topic, which crosses a relayed connection. Catching up on older entries goes
-through OrbitDB's heads exchange and bitswap, which need a direct connection or
-the relay holding the database. [AGENTS.md](../AGENTS.md) has the details and
+through OrbitDB's heads exchange and then bitswap, and bitswap needs a direct
+connection or the relay holding the database. [AGENTS.md](../AGENTS.md) has the details and
 why it matters.
 
 ## How text is merged: Yjs updates, not whole texts
@@ -58,7 +58,7 @@ and only one of them can be the sheet.
 
 The same simulated writing session for both: typing in bursts of 5 to 40
 characters, corrections, insertions and deletions earlier in the text, one save
-per burst. A real OrbitDB `events` log (the patched 4.0.2), signed entries, no
+per burst. A real OrbitDB `events` log (the patched 4.0.2 of that day), signed entries, no
 network, no other load on the machine. 300 and 1000 saves in headless Chromium
 149 on IndexedDB; 3000 saves in Node 22 on LevelDB.
 
@@ -176,6 +176,34 @@ Decided while building:
 Each spec says at its top which path it measures:
 `e2e/two-browsers.spec.js` a direct connection between two browsers,
 `e2e/fresh-device.spec.js` the relay as the only holder of the data.
+
+## As built in milestone 2
+
+`src/lib/project/history.js` (what came before an entry, the order of
+versions, the change a restore makes), `versions`, `versionAt` and `restore`
+in `project.js`, and `src/lib/ui/History.svelte`.
+
+- **Every entry is a version.** Nothing is grouped or thinned out; the list
+  shows a hundred at a time.
+- **The order is the log's clock**, then whose clock it was, then the hash.
+  The time an entry states is shown and decides nothing.
+- **A version's text is read from the log when it is asked for**: the entry's
+  back-references are followed to the start, the updates of that one sheet
+  are folded, and nothing is kept. That costs a walk and no storage.
+- **A restore is an edit.** It replaces the stretch in which the sheet and
+  the version differ and leaves alone what they share at the start and at the
+  end, so what somebody types elsewhere at that moment is not in its way. It
+  is written in pieces of at most 40,000 characters, like typing.
+- **A restore says what it restores** (`restores: <hash>` on its entries).
+  That is its author's statement: the entry is an update like any other, and
+  a browser from milestone 1 reads it as one.
+- **The text is restored, the title is not.** A title is a version too, but
+  going back to a text should not rename the sheet.
+- **There is no undo for a restore other than another restore.** The text
+  before it is a version, and the newest one below the restore.
+
+`e2e/versions.spec.js` measures it over a direct connection between two
+browsers, and its last test with the relay as the only holder.
 
 ## What "simple" leaves out
 

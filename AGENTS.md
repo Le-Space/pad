@@ -26,9 +26,12 @@ work over a relay". In short:
 - gossipsub sets the flag (`src/lib/net/libp2p-config.js`), so **a new entry
   crosses a circuit**: OrbitDB publishes the whole entry on the database's
   topic.
-- OrbitDB's heads exchange and bitswap do not, so **catching up on older
-  entries needs a direct connection, or the relay holding the database**. The
-  relay holds a new database only after about 35 seconds.
+- Since OrbitDB 4.0.4 the heads exchange sets the flag too, on both sides. A
+  head is one whole entry, and a circuit's budget is small (128 KiB and two
+  minutes at library defaults), so it may or may not fit.
+- bitswap does not, so **the entries a head points back to need a direct
+  connection, or the relay holding the database**. The relay holds a new
+  database only after about 35 seconds.
 - Tell relayed from direct by `connection.limits == null`, never by the
   address.
 
@@ -36,9 +39,12 @@ A test that asserts on replication says which of these paths it measured.
 
 ## The patch is not optional
 
-`patches/@orbitdb__core@4.0.2.patch` fixes the heads exchange: a peer that
-subscribed before the other started, and a peer first met over a circuit, both
-never exchanged heads without it. 4.0.3 does not contain the fix. After pulling
+`patches/@orbitdb__core@4.0.4.patch` fixes the heads exchange: without it a
+peer that subscribed before the other started never exchanges heads, and
+nothing tries again once the direct connection to a peer first met over a
+circuit opens. 4.0.4 does not contain the fix. `pnpm-workspace.yaml` also
+makes the relay the tests start use this one OrbitDB; a second copy in the
+tree would be an unpatched one. After pulling
 a change to the patch, reinstall; check with
 
 ```bash
@@ -67,6 +73,12 @@ which must print 3.
 
 ## Tests
 
+- **What the relay holds is asked per entry.** Its record of a database
+  (`GET /pinning/databases`, `lastRecord`) is taken when it first syncs that
+  database and keeps naming that entry, whatever is written afterwards. A spec
+  that lets the authors leave waits with `relayHoldsWhatThisBrowserHas`
+  (`POST /pinning/has-entry` for each of the browser's newest entries). The
+  app itself never calls `/pinning/*`.
 - Unit tests run in Chromium (`pnpm test:unit`), next to the modules they test.
   The browser suite (`pnpm test:e2e`) reads the app through `window.__padE2E`,
   which exists only in a build made for the tests and only once a project is
