@@ -1,0 +1,120 @@
+{
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36",
+  "results": [
+    {
+      "variant": "A",
+      "saves": 300,
+      "textBytes": 5434,
+      "entryBytes": {
+        "total": 1205971,
+        "mean": 4020,
+        "median": 4061,
+        "max": 6806
+      },
+      "payloadBytes": {
+        "total": 802189,
+        "mean": 2674,
+        "median": 2688,
+        "max": 5434
+      },
+      "overheadPerEntry": 1346,
+      "refsBytes": 880,
+      "writeMsPerSave": 4.85,
+      "openMs": 2,
+      "readMs": 164,
+      "applyMs": 0,
+      "versionMs": 0,
+      "versionLength": 2688,
+      "joinMs": 1143
+    },
+    {
+      "variant": "B",
+      "saves": 300,
+      "textBytes": 5434,
+      "entryBytes": {
+        "total": 417328,
+        "mean": 1391,
+        "median": 1416,
+        "max": 1439
+      },
+      "payloadBytes": {
+        "total": 13206,
+        "mean": 44,
+        "median": 43,
+        "max": 66
+      },
+      "overheadPerEntry": 1347,
+      "refsBytes": 880,
+      "writeMsPerSave": 4.58,
+      "openMs": 2,
+      "readMs": 146,
+      "applyMs": 5.9,
+      "versionMs": 9,
+      "versionLength": 2688,
+      "joinMs": 1338
+    },
+    {
+      "variant": "A",
+      "saves": 1000,
+      "textBytes": 18880,
+      "entryBytes": {
+        "total": 10742243,
+        "mean": 10742,
+        "median": 10603,
+        "max": 20254
+      },
+      "payloadBytes": {
+        "total": 9377339,
+        "mean": 9377,
+        "median": 9231,
+        "max": 18880
+      },
+      "overheadPerEntry": 1365,
+      "refsBytes": 880,
+      "writeMsPerSave": 5.29,
+      "openMs": 3,
+      "readMs": 552,
+      "applyMs": 0,
+      "versionMs": 0,
+      "versionLength": 9231,
+      "joinMs": 4082
+    },
+    {
+      "variant": "B",
+      "saves": 1000,
+      "textBytes": 18880,
+      "entryBytes": {
+        "total": 1411615,
+        "mean": 1412,
+        "median": 1419,
+        "max": 1443
+      },
+      "payloadBytes": {
+        "total": 45706,
+        "mean": 46,
+        "median": 45,
+        "max": 68
+      },
+      "overheadPerEntry": 1366,
+      "refsBytes": 880,
+      "writeMsPerSave": 4.48,
+      "openMs": 2,
+      "readMs": 453,
+      "applyMs": 12.3,
+      "versionMs": 29,
+      "versionLength": 9231,
+      "joinMs": 3973
+    }
+  ],
+  "concurrent": {
+    "A": {
+      "kept": "Agenda\n1. Budget\n2. Dates\n3. Venue (Bob: room 4 is free)\n",
+      "charactersLost": 25
+    },
+    "B": {
+      "kept": "Agenda\n1. Budget (Alice: 3 offers are in)\n2. Dates\n3. Venue (Bob: room 4 is free)\n",
+      "sameInEitherOrder": true,
+      "charactersLost": 0
+    }
+  }
+}

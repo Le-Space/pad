@@ -1,0 +1,16 @@
+node_modules
+/build
+/.svelte-kit
+/test-results
+/playwright-report
+# OrbitDB and relay data written by local runs. Anchored to the root on
+# purpose: an unanchored `orbitdb*` also ignores source files with that prefix.
+/orbitdb
+/relay
+/e2e/relay-info.json
+/e2e/relay.log
+/experiments/**/.data
+.env
+.env.*
+!.env.example
+.DS_Store

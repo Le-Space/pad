@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+/* Le-Space palette. Light and dark follow the system; there is no stored
+   choice yet, which also means no inline script the policy would have to hash. */
+:root {
+	--bg: #edf1f8;
+	--surface: #ffffff;
+	--surface-2: #f2f5fb;
+	--border: #d4dcea;
+	--heading: #141b2e;
+	--text: #41506b;
+	--faint: #5f6c85; /* AA on every light surface */
+	--coral: #e8503f;
+	--cyan: #0e86c4;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0b0e15;
+		--surface: #141926;
+		--surface-2: #1b2233;
+		--border: #232b3d;
+		--heading: #edf1f8;
+		--text: #a8b3c7;
+		--faint: #838ea3; /* AA on every dark surface */
+		--coral: #ff6b5b;
+		--cyan: #58c7f3;
+	}
+}
+
+@theme inline {
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-border: var(--border);
+	--color-heading: var(--heading);
+	--color-text: var(--text);
+	--color-faint: var(--faint);
+	--color-coral: var(--coral);
+	--color-cyan: var(--cyan);
+}
+
+html {
+	background: var(--bg);
+	color: var(--text);
+}

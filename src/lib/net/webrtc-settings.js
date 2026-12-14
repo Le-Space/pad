@@ -1,0 +1,41 @@
+import { recall, remember } from '../storage/browser-memory.js';
+import { writable } from 'svelte/store';
+
+export const WEBRTC_ENABLED_STORAGE_KEY = 'pad.webrtcEnabled';
+
+let currentWebRTCEnabled = true;
+
+export const webrtcEnabledStore = writable(currentWebRTCEnabled);
+
+webrtcEnabledStore.subscribe((enabled) => {
+	currentWebRTCEnabled = enabled;
+});
+
+export function initializeWebRTCSetting() {
+	if (typeof localStorage === 'undefined') return;
+
+	const storedValue = recall(WEBRTC_ENABLED_STORAGE_KEY);
+	if (storedValue == null) return;
+
+	setWebRTCEnabled(storedValue !== 'false');
+}
+
+/**
+ * @param {boolean} enabled
+ */
+export function setWebRTCEnabled(enabled) {
+	currentWebRTCEnabled = enabled;
+	webrtcEnabledStore.set(enabled);
+
+	if (typeof localStorage === 'undefined') return;
+
+	try {
+		remember(WEBRTC_ENABLED_STORAGE_KEY, String(enabled));
+	} catch {
+		// Ignore browsers or modes where localStorage is unavailable.
+	}
+}
+
+export function getWebRTCEnabled() {
+	return currentWebRTCEnabled;
+}

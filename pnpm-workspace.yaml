@@ -1,0 +1,21 @@
+# Not a workspace: pnpm 10 reads overrides, build approvals and patches from
+# this file and ignores the `pnpm` field in package.json.
+packages:
+  - '.'
+
+overrides:
+  # One gossipsub for the app and for the relay the tests start.
+  '@libp2p/gossipsub': 16.1.0
+  'orbitdb-relay>@orbitdb/core': 4.0.2
+
+onlyBuiltDependencies:
+  - esbuild
+  - node-datachannel
+  - classic-level
+
+# The heads exchange: without this patch a peer that subscribed before the
+# other started never exchanges heads, and a peer first met over a circuit
+# never retries once the direct connection opens (orbitdb/orbitdb#1255, #1260).
+# Copied unchanged from Le-Space/simple-todo@dc4ae8d.
+patchedDependencies:
+  '@orbitdb/core@4.0.2': patches/@orbitdb__core@4.0.2.patch
