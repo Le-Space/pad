@@ -49,7 +49,7 @@
 		"@libp2p/webrtc": "6.0.27",
 		"@libp2p/websockets": "10.1.17",
 		"@multiformats/multiaddr": "13.0.3",
-		"@orbitdb/core": "4.0.2",
+		"@orbitdb/core": "4.0.4",
 		"blockstore-level": "4.0.1",
 		"buffer": "6.0.3",
 		"datastore-level": "13.0.1",

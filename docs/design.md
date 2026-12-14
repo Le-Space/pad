@@ -37,8 +37,8 @@ networking is used: no provider, no WebSocket or WebRTC connector.
 
 How an entry travels: a new one is published whole on the database's gossipsub
 topic, which crosses a relayed connection. Catching up on older entries goes
-through OrbitDB's heads exchange and bitswap, which need a direct connection or
-the relay holding the database. [AGENTS.md](../AGENTS.md) has the details and
+through OrbitDB's heads exchange and then bitswap, and bitswap needs a direct
+connection or the relay holding the database. [AGENTS.md](../AGENTS.md) has the details and
 why it matters.
 
 ## How text is merged: Yjs updates, not whole texts
@@ -58,7 +58,7 @@ and only one of them can be the sheet.
 
 The same simulated writing session for both: typing in bursts of 5 to 40
 characters, corrections, insertions and deletions earlier in the text, one save
-per burst. A real OrbitDB `events` log (the patched 4.0.2), signed entries, no
+per burst. A real OrbitDB `events` log (the patched 4.0.2 of that day), signed entries, no
 network, no other load on the machine. 300 and 1000 saves in headless Chromium
 149 on IndexedDB; 3000 saves in Node 22 on LevelDB.
 
