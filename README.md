@@ -15,13 +15,16 @@ that means, and what each milestone changes:
 
 ## Milestones
 
-| #   | What                                                                     |
-| --- | ------------------------------------------------------------------------ |
-| 1   | A project with several sheets behind a link; two browsers write together |
-| 2   | Versions, and restoring one, from the OrbitDB log                        |
-| 3   | A passkey as identity: who wrote what                                    |
-| 4   | Encryption                                                               |
-| 5   | Archiving on Aleph                                                       |
+| #                                             | What                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| [1](https://github.com/Le-Space/pad/issues/1) | A project with several sheets behind a link; two browsers write together |
+| [2](https://github.com/Le-Space/pad/issues/2) | Versions, and restoring one, from the OrbitDB log                        |
+| [3](https://github.com/Le-Space/pad/issues/3) | A passkey as identity: who wrote what                                    |
+| [4](https://github.com/Le-Space/pad/issues/4) | Encryption                                                               |
+| [5](https://github.com/Le-Space/pad/issues/5) | Archiving on Aleph                                                       |
+
+Open beside them: [checkpoints](https://github.com/Le-Space/pad/issues/6), so
+that a new device does not wait for a project's whole history.
 
 ## How it works
 
