@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { chapterPorts } from './ports.mjs';
+import { ports as suitePorts } from './ports.mjs';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import process from 'node:process';
 
 const rootDir = process.cwd();
 const relayMode = (process.env.E2E_RELAY_MODE || 'local').trim().toLowerCase();
-const ports = chapterPorts();
+const ports = suitePorts();
 const previewPort = String(ports.preview);
 const relayPorts = {
 	http: ports.relayHttp,

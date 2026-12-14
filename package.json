@@ -1,9 +1,14 @@
 {
 	"name": "pad",
+	"description": "Sheets of plain text, written together in the browser. Peer to peer on OrbitDB, libp2p and Yjs.",
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/pad.git"
+	},
 	"packageManager": "pnpm@10.33.0",
 	"engines": {
 		"node": ">=22"

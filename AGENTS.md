@@ -1,0 +1,94 @@
+# Agent guidance: pad
+
+Read [docs/design.md](docs/design.md) first. It says what an entry is, why the
+text is a fold of the log, and which decisions are taken.
+
+## The invariant
+
+**A sheet's Yjs document is fed from log entries only.** Local typing goes into
+the document and into the log; a remote change reaches the document because its
+entry was joined into the log, never by another route. Versions, restore and
+author colours all rest on this: a version is "everything an entry had seen",
+and that is only the text its author had on screen if nothing bypassed the log.
+
+So no Yjs provider, no awareness channel that carries document updates, no
+"apply it now and log it later" for remote changes.
+
+## A circuit carries data. What stops a protocol is a flag
+
+The same lesson as in
+[Le-Space/simple-todo](https://github.com/Le-Space/simple-todo/blob/main/AGENTS.md),
+where it is measured. Read it there before concluding that anything "does not
+work over a relay". In short:
+
+- libp2p marks a relayed connection _limited_ and opens a protocol stream on it
+  only if the protocol says it may (`runOnLimitedConnection`), on both sides.
+- gossipsub sets the flag (`src/lib/net/libp2p-config.js`), so **a new entry
+  crosses a circuit**: OrbitDB publishes the whole entry on the database's
+  topic.
+- OrbitDB's heads exchange and bitswap do not, so **catching up on older
+  entries needs a direct connection, or the relay holding the database**. The
+  relay holds a new database only after about 35 seconds.
+- Tell relayed from direct by `connection.limits == null`, never by the
+  address.
+
+A test that asserts on replication says which of these paths it measured.
+
+## The patch is not optional
+
+`patches/@orbitdb__core@4.0.2.patch` fixes the heads exchange: a peer that
+subscribed before the other started, and a peer first met over a circuit, both
+never exchanged heads without it. 4.0.3 does not contain the fix. After pulling
+a change to the patch, reinstall; check with
+
+```bash
+grep -c handleConnectionOpen node_modules/@orbitdb/core/src/sync.js
+```
+
+which must print 3.
+
+## Working here
+
+- **English** in everything that goes into the repository: code, comments,
+  docs, issues, pull requests, commits.
+- **Stage paths one by one**, never `git add -A`. `.gitignore` anchors its data
+  folders to the root (`/orbitdb`, `/relay`) so that a source file whose name
+  starts with `orbitdb` is not silently ignored; keep it that way.
+- **No real data** in anything public: no names, addresses or text from real
+  use in tests, fixtures, issues or docs.
+- **Never print tokens, environment or configuration.**
+- **pnpm installs isolated** here (`.npmrc`), on every machine. A hoisted
+  install resolves packages a file never declared and goes green where CI goes
+  red. pnpm 10 reads overrides, build approvals and patches from
+  `pnpm-workspace.yaml`, not from `package.json`.
+- **Versions are pinned** to what simple-todo resolves. A lockfile regenerated
+  in passing lifts transitive libp2p packages nobody measured; install with
+  `--frozen-lockfile` and change versions on purpose.
+
+## Tests
+
+- Every milestone has at least one two-browser test, and **green means every
+  test passed on its first try**.
+- The browser suite starts its own relay and preview server. All six ports move
+  by environment variable (`e2e/support/ports.mjs`); relay ports stay below 32768.
+- One worker: every spec drives two browsers that have to meet through the one
+  relay the suite starts.
+- The E2E build runs with `NODE_ENV=development`, so `import.meta.env.PROD` is
+  false in it. To tell the dev server from a build, use `import.meta.hot`.
+- A spec that wipes or adds a device waits until the relay holds the project
+  before it does.
+
+## Security rules that are already decided
+
+- Cryptography through WebCrypto first. No direct `@noble/*` import as a new
+  dependency.
+- No key in plain text in local storage. Keys live in memory, or wrapped.
+- A passkey prompt only behind a click, never on load.
+- Identity proofs strict (`acceptLegacyProofs: false`).
+- An envelope that hands a key over carries a version number, so the scheme can
+  change.
+- OrbitDB's `documents` type drops the encryption option silently; pad uses
+  `events`.
+- [docs/threat-model.md](docs/threat-model.md) changes in the same pull request
+  as the code it describes. A page that promises more than the code delivers is
+  worse than none.

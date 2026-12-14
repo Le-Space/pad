@@ -1,0 +1,158 @@
+# Design
+
+What pad stores, how two people's typing becomes one text, and what a version
+is. Each decision below was a choice between two ways; the one not taken is
+named with the reason.
+
+## The parts
+
+**OrbitDB is the logbook.** It stores, signs, replicates and keeps the history:
+an append-only log of signed entries, exchanged between browsers over libp2p and
+held by a relay so a device that comes later still finds it.
+
+**Yjs is the format of one line in that logbook.** It decides what an entry
+contains and merges changes typed at the same moment. Nothing of Yjs's own
+networking is used: no provider, no WebSocket or WebRTC connector.
+
+## Data model
+
+- **A project** is one OrbitDB database of type `events`, named by three
+  Spanish words. Anyone who opens that name gets the same address, so the words
+  in a link are all a second device needs: `#pad=coral-valle-mar`.
+- **A sheet** is one Yjs document: its text and its title. A link can name one:
+  `#pad=coral-valle-mar&sheet=<id>`.
+- **An entry** is one signed Yjs update for exactly one sheet:
+
+  ```js
+  { v: 1, sheet: '<id>', update: Uint8Array, at: 1765700000000 }
+  ```
+
+  Typing shows up locally at once and is appended about once per pause.
+
+- **The list of sheets** is not stored anywhere. It is what the log says: the
+  sheets that have entries.
+- **The text on screen is the log, folded.** The Yjs documents are fed from log
+  entries only, never from a side channel. That is what makes a version exact
+  (below).
+
+How an entry travels: a new one is published whole on the database's gossipsub
+topic, which crosses a relayed connection. Catching up on older entries goes
+through OrbitDB's heads exchange and bitswap, which need a direct connection or
+the relay holding the database. [AGENTS.md](../AGENTS.md) has the details and
+why it matters.
+
+## How text is merged: Yjs updates, not whole texts
+
+Two ways to keep a sheet in a log:
+
+- **A. Every save appends the whole text.** The log orders the saves; the last
+  one is the sheet.
+- **B. Every save appends a Yjs update.** The sheet is the union of all
+  updates, in any order.
+
+pad uses **B**. Milestone 1 is "two browsers write together", and that is the
+case where A loses text: two saves made from the same base are two whole texts,
+and only one of them can be the sheet.
+
+### Measured
+
+The same simulated writing session for both: typing in bursts of 5 to 40
+characters, corrections, insertions and deletions earlier in the text, one save
+per burst. A real OrbitDB `events` log (the patched 4.0.2), signed entries, no
+network, no other load on the machine. 300 and 1000 saves in headless Chromium
+149 on IndexedDB; 3000 saves in Node 22 on LevelDB.
+
+|                                             | 300 saves (text 5.3 KiB) | 1000 saves (18.4 KiB) | 3000 saves (55.4 KiB) |
+| ------------------------------------------- | ------------------------ | --------------------- | --------------------- |
+| A: bytes per version, median / largest      | 4.0 / 6.6 KiB            | 10.4 / 19.8 KiB       | 28.9 / 56.8 KiB       |
+| B: bytes per version                        | 1.4 KiB                  | 1.4 KiB               | 1.4 KiB               |
+| A: the whole log                            | 1.15 MiB                 | 10.2 MiB              | 84.9 MiB              |
+| B: the whole log                            | 0.40 MiB                 | 1.35 MiB              | 4.06 MiB              |
+| B: read the log and replay it               | 0.15 s                   | 0.47 s                | 0.51 s                |
+| B: one version from the middle              | 9 ms                     | 29 ms                 | 254 ms                |
+| A new device verifies every entry (A and B) | 1.1 to 1.3 s             | 4.0 s                 | 11 to 15 s            |
+
+What the numbers say:
+
+- **A version in B costs a constant 1.4 KiB**, and 1.35 KiB of that is
+  OrbitDB's own frame: signature, keys, clock, and 0.88 KiB of back-references.
+  The Yjs update itself is about 65 bytes. A puts the whole text on top of the
+  same frame every time.
+- **Replaying is cheap.** Applying 1000 updates takes 12 ms; reading them from
+  IndexedDB is the larger part.
+- **A new device is what costs**: it verifies every signature, about 4 ms per
+  entry, the same in A and B. The difference is that A can show text after the
+  first entry and B only when all of them are there.
+- **Two people at once**: A keeps one save and drops the other one's change
+  from the sheet. B keeps both, the same text in either order.
+
+Not measured: the network. The second-device row is verification only; fetching
+the entries comes on top.
+
+Run it: `pnpm measure` (Node) and `pnpm measure:browser` (Chromium). The script
+is [experiments/merge-cost](../experiments/merge-cost), the raw numbers are in
+its `results/`.
+
+### What follows from it
+
+Up to about 1000 entries a project opens in a few seconds on a new device.
+Beyond that B needs **checkpoints**: an entry that carries a sheet's whole
+state, so a new device can show text from the newest checkpoint while the
+history arrives. That is not part of milestone 1.
+
+## One log per project, not one per sheet
+
+Every database has its own heads exchange and its own gossipsub topic, and a
+relay holds a new database only after about 35 seconds.
+
+- **Per project** (taken): one database, one topic, one wait at the relay. A new
+  sheet is one more entry and is at once on every device that has the project
+  open. A sheet's history is a filter over the `sheet` field.
+- **Per sheet** (not taken): each sheet's history is separate by construction
+  and a device loads only the sheets it opens. But every new sheet is a new
+  database, which a second device gets only over a direct connection to its
+  author or from the relay half a minute later; and a project of ten sheets is
+  eleven topics and eleven heads protocols for a relay to announce.
+
+The price: a device that opens a project fetches and verifies the entries of
+all its sheets, also of those it never looks at. Checkpoints answer that too.
+One consequence for encryption (milestone 4): one key ring covers a project, so
+a member reads all of its sheets.
+
+## What a version is
+
+**Every entry is a version, and its name is the entry's hash.** Its content is
+every update of that sheet the entry had seen: the entry itself and everything
+before it in the log's graph. OrbitDB's `log.iterator({ lte: hash })` walks
+exactly that.
+
+"Had seen" rather than "came before in the list", because the list can change:
+a device that was offline may deliver older entries later, and they sort in
+before entries that already exist. What an entry had seen never changes, so a
+version reads the same today and next year, on every device.
+
+It is also what its author had on screen at that moment, because the documents
+are fed from the log only.
+
+**Restoring appends, and rewrites nothing.** A restore is a new entry: a Yjs
+update that turns today's text into the version's text, marked with
+`restores: <hash>`. Entries are never removed, and what somebody else types
+while a restore happens is kept, since the restore is an ordinary update.
+
+With sealed entries (milestone 4) an old version is readable only with the key
+of its time.
+
+## What "simple" leaves out
+
+Plain text. No formatting, no comments, no plugins, no chat. The two things a
+pad is known for and that stay: the timeline (milestone 2) and author colours
+(milestone 3).
+
+## Decided
+
+| Decision           | Taken                              | When       |
+| ------------------ | ---------------------------------- | ---------- |
+| How text is merged | B, Yjs updates as log entries      | 2026-12-14 |
+| Logs               | one per project                    | 2026-12-14 |
+| Name and domain    | `pad`, `pad.le-space.de`           | 2026-12-14 |
+| Shared code        | copied, with a table of its origin | 2026-12-14 |
