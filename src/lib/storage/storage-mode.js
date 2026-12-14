@@ -1,4 +1,3 @@
-import { MemoryStorage } from '@orbitdb/core';
 import { forgetSession, session } from './session-store.js';
 
 /**
@@ -118,6 +117,9 @@ export const PERSISTENT_STORAGE_PATHS = Object.freeze({
 export async function createLogStorages() {
 	if (getPersistentStorageEnabled()) return {};
 
+	// On demand: the start screen reads the choice from this module, and a
+	// static import here would put all of OrbitDB in front of the first paint.
+	const { MemoryStorage } = await import('@orbitdb/core');
 	const [headsStorage, indexStorage] = await Promise.all([MemoryStorage(), MemoryStorage()]);
 	return { headsStorage, indexStorage };
 }
