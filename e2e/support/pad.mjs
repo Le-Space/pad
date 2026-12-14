@@ -139,3 +139,46 @@ export async function relayRecord(address) {
 	const payload = await response.json();
 	return payload?.databases?.[0] ?? null;
 }
+
+/**
+ * Whether the relay holds one entry of a database.
+ *
+ * The relay's record of a database (`relayRecord`) is taken when it first
+ * syncs it and says nothing about what was written afterwards. This asks about
+ * one entry, now. An operator's endpoint as well: the app never calls it.
+ *
+ * @param {string} address
+ * @param {string} hash
+ * @returns {Promise<boolean>}
+ */
+export async function relayHasEntry(address, hash) {
+	const response = await fetch(`${relayHttpOrigin()}/pinning/has-entry`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ dbAddress: address, entryHash: hash })
+	});
+	if (!response.ok) return false;
+	return (await response.json()).hasEntry === true;
+}
+
+/**
+ * Wait until the relay holds everything a browser has written and read: its
+ * newest entries, and so, since the relay fetches what they rest on, the rest.
+ *
+ * Closing the authors before that would test an empty or a stale project.
+ *
+ * @param {Page} page
+ */
+export async function relayHoldsWhatThisBrowserHas(page) {
+	const { address } = await ask(page, 'getProject');
+	/** @type {string[]} */
+	const heads = await ask(page, 'getHeads');
+	expect(heads.length).toBeGreaterThan(0);
+	await expect
+		.poll(
+			async () =>
+				(await Promise.all(heads.map((hash) => relayHasEntry(address, hash)))).every(Boolean),
+			{ timeout: 120_000, intervals: [1_000] }
+		)
+		.toBe(true);
+}
