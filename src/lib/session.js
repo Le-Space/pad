@@ -78,6 +78,12 @@ function installTestHook({ peerId, project }, relays) {
 		getHeads: () => project.heads(),
 		getSheets: () => project.sheets.list(),
 		getText: (/** @type {string} */ id) => project.sheets.get(id)?.text.toString() ?? null,
+		getVersions: (/** @type {string} */ id) =>
+			project
+				.versions(id)
+				.map(({ hash, at, author, restores }) => ({ hash, at, author, restores })),
+		getVersionText: async (/** @type {string} */ id, /** @type {string} */ hash) =>
+			(await project.versionAt(id, hash)).text,
 		settled: () => project.settled()
 	};
 }

@@ -10,6 +10,8 @@
  * and it is why entries can be applied as they happen to arrive.
  */
 import * as Y from 'yjs';
+import { MAX_INSERT_CHARS } from './entry.js';
+import { stepsTo } from './history.js';
 
 /** The origin of every change that came from the log. Anything else was typed here. */
 export const FROM_LOG = Symbol('from the log');
@@ -152,12 +154,61 @@ export function createSheets({ onLocalUpdate, onChange } = {}) {
 		return sheet && (sheet.entries > 0 || sheet.madeHere) ? sheet : undefined;
 	}
 
+	/**
+	 * Make a sheet's text the given one, as an edit made here: it reaches the
+	 * log like typing does, and what it replaces stays in the log.
+	 *
+	 * In pieces no longer than the editor accepts, so that each fits an entry.
+	 *
+	 * @param {string} id
+	 * @param {string} target
+	 * @returns {boolean} false if the sheet does not exist or already has this text
+	 */
+	function setText(id, target) {
+		const sheet = get(id);
+		if (!sheet) return false;
+		const steps = stepsTo(sheet.text.toString(), target, MAX_INSERT_CHARS);
+		if (!steps) return false;
+
+		if (steps.remove > 0) sheet.doc.transact(() => sheet.text.delete(steps.from, steps.remove));
+		let at = steps.from;
+		for (const piece of steps.inserts) {
+			sheet.doc.transact(() => sheet.text.insert(at, piece));
+			at += piece.length;
+		}
+		return true;
+	}
+
 	function destroy() {
 		for (const sheet of sheets.values()) sheet.doc.destroy();
 		sheets.clear();
 	}
 
-	return { apply, create, rename, titleOf, list, get, destroy };
+	return { apply, create, rename, setText, titleOf, list, get, destroy };
+}
+
+/**
+ * What a set of updates folds to, without touching any open sheet.
+ *
+ * @param {Uint8Array[]} updates in any order
+ * @returns {{ text: string, title: string }}
+ */
+export function stateFrom(updates) {
+	const doc = new Y.Doc();
+	for (const update of updates) {
+		try {
+			Y.applyUpdate(doc, update);
+		} catch {
+			// As in `apply`: bytes that are no update are skipped.
+		}
+	}
+	const title = doc.getMap(META).get(TITLE);
+	const state = {
+		text: doc.getText(TEXT).toString(),
+		title: typeof title === 'string' ? cleanTitle(title) : ''
+	};
+	doc.destroy();
+	return state;
 }
 
 /** @param {string} title */

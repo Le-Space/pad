@@ -15,7 +15,8 @@
 import { IPFSAccessController } from '@orbitdb/core';
 import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
-import { createSheets } from './sheets.js';
+import { entriesUpTo, newestFirst } from './history.js';
+import { createSheets, stateFrom } from './sheets.js';
 
 /**
  * The database name a project's three words stand for. The address follows
@@ -59,7 +60,7 @@ export async function openProject(
 
 	let closed = false;
 
-	/** @type {Map<string, { updates: Uint8Array[], since: number, timer: ReturnType<typeof setTimeout> | null }>} */
+	/** @type {Map<string, { updates: Uint8Array[], since: number, timer: ReturnType<typeof setTimeout> | null, restores?: string | null }>} */
 	const pending = new Map();
 	let writing = 0;
 	let refused = 0;
@@ -74,10 +75,31 @@ export async function openProject(
 	/** Hashes of the entries already folded in. Closed under "came before". */
 	const applied = new Set();
 
+	/**
+	 * Every entry that was folded in, by sheet: the versions of that sheet.
+	 *
+	 * @type {Map<string, { list: import('./history.js').Version[], sorted: boolean }>}
+	 */
+	const history = new Map();
+
 	/** @param {any} entry */
 	function fold(entry) {
 		const value = readEntry(entry?.payload?.value);
-		if (!value || !sheets.apply(value)) refused += 1;
+		if (!value || !sheets.apply(value)) {
+			refused += 1;
+			return;
+		}
+		const versions = history.get(value.sheet) ?? { list: [], sorted: true };
+		versions.list.push({
+			hash: entry.hash,
+			at: value.at,
+			time: Number(entry.clock?.time ?? 0),
+			clockId: String(entry.clock?.id ?? ''),
+			author: String(entry.identity ?? ''),
+			restores: value.restores
+		});
+		versions.sorted = false;
+		history.set(value.sheet, versions);
 	}
 
 	/**
@@ -164,7 +186,7 @@ export async function openProject(
 		writes = writes
 			.then(async () => {
 				for (const update of inEntrySizedPieces(waiting.updates)) {
-					await db.add(makeEntry(sheet, update));
+					await db.add(makeEntry(sheet, update, Date.now(), { restores: waiting.restores }));
 				}
 			})
 			.catch((error) => {
@@ -175,6 +197,7 @@ export async function openProject(
 				const later = pending.get(sheet) ?? { updates: [], since: Date.now(), timer: null };
 				if (later.timer) clearTimeout(later.timer);
 				later.updates.unshift(...waiting.updates);
+				later.restores ??= waiting.restores;
 				later.timer = setTimeout(() => void write(sheet), RETRY_MS);
 				pending.set(sheet, later);
 			})
@@ -195,6 +218,69 @@ export async function openProject(
 	async function settled() {
 		while (pending.size > 0 || writing > 0) await flush();
 		await reading;
+	}
+
+	// --- Versions ---------------------------------------------------------
+
+	/**
+	 * The versions of a sheet, newest first. Every entry is one.
+	 *
+	 * @param {string} sheet
+	 * @returns {import('./history.js').Version[]}
+	 */
+	function versions(sheet) {
+		const known = history.get(sheet);
+		if (!known) return [];
+		if (!known.sorted) {
+			known.list.sort(newestFirst);
+			known.sorted = true;
+		}
+		return known.list;
+	}
+
+	/**
+	 * What a sheet looked like at one of its versions: what the entries
+	 * before that entry fold to, the entry included.
+	 *
+	 * Read from the log each time. Nothing is kept per version, which is why
+	 * a version costs a walk through what came before it and no storage.
+	 *
+	 * @param {string} sheet
+	 * @param {string} hash the version
+	 * @returns {Promise<{ text: string, title: string, missing: number }>} `missing`: entries the log names and does not hold, so the text may lack something
+	 */
+	async function versionAt(sheet, hash) {
+		const { entries, missing } = await entriesUpTo((before) => db.log.get(before), hash);
+		const updates = [];
+		// Oldest first, so that each update finds what it was built on.
+		for (const entry of entries.reverse()) {
+			const value = readEntry(entry?.payload?.value);
+			if (value?.sheet === sheet) updates.push(value.update);
+		}
+		return { ...stateFrom(updates), missing: missing.length };
+	}
+
+	/**
+	 * Give a sheet the text of one of its versions again.
+	 *
+	 * An edit like any other: it appends entries that say which version they
+	 * go back to, and removes none. What the sheet looked like before the
+	 * restore is a version too, and can be restored the same way.
+	 *
+	 * @param {string} sheet
+	 * @param {string} hash the version to go back to
+	 * @returns {Promise<boolean>} false if the sheet already has that text
+	 */
+	async function restore(sheet, hash) {
+		if (closed) return false;
+		const target = await versionAt(sheet, hash);
+		// What was typed up to now is a version of its own, not part of this.
+		await write(sheet);
+		if (closed || !sheets.setText(sheet, target.text)) return false;
+		const waiting = pending.get(sheet);
+		if (waiting) waiting.restores = hash;
+		await write(sheet);
+		return true;
 	}
 
 	// --- Sheets -----------------------------------------------------------
@@ -226,6 +312,9 @@ export async function openProject(
 		address: db.address?.toString?.() ?? String(db.address),
 		sheets,
 		addSheet,
+		versions,
+		versionAt,
+		restore,
 		flush,
 		settled,
 		close,

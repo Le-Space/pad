@@ -9,13 +9,46 @@ import {
 } from './entry.js';
 
 const update = new Uint8Array([1, 2, 3]);
+const VERSION = 'zdpuAvHy8zGK2ZjswigB4SZKhjx4US9Ed1VwbisaFd2tRyDmp';
 
 describe('an entry', () => {
 	it('is read back as it was made', () => {
 		const entry = makeEntry('k3x9p2mwq1', update, 1765700000000);
 		expect(entry).toEqual({ v: ENTRY_VERSION, sheet: 'k3x9p2mwq1', update, at: 1765700000000 });
-		expect(readEntry(entry)).toEqual({ sheet: 'k3x9p2mwq1', update, at: 1765700000000 });
+		expect(readEntry(entry)).toEqual({
+			sheet: 'k3x9p2mwq1',
+			update,
+			at: 1765700000000,
+			restores: null
+		});
 	});
+
+	it('says which version it goes back to, if it is a restore', () => {
+		const entry = makeEntry('k3x9p2mwq1', update, 1, { restores: VERSION });
+		expect(entry.restores).toBe(VERSION);
+		expect(readEntry(entry)?.restores).toBe(VERSION);
+	});
+
+	it('cannot be made to restore something that is no entry', () => {
+		expect(() => makeEntry('k3x9p2mwq1', update, 1, { restores: 'yesterday' })).toThrow(TypeError);
+	});
+
+	it.each([
+		['a number', 7],
+		['words', 'the good one'],
+		['markup', '<img src=x onerror=alert(1)>'],
+		['something very long', `z${'a'.repeat(200)}`]
+	])(
+		'is still read when what it says it restores is %s, without that statement',
+		(_what, restores) => {
+			expect(readEntry({ v: 1, sheet: 'k3x9p2mwq1', update, at: 1, restores })).toEqual({
+				sheet: 'k3x9p2mwq1',
+				update,
+				at: 1,
+				restores: null
+			});
+		}
+	);
 
 	it('cannot be made larger than a reader accepts', () => {
 		expect(() => makeEntry('k3x9p2mwq1', new Uint8Array(MAX_UPDATE_BYTES + 1))).toThrow(RangeError);
