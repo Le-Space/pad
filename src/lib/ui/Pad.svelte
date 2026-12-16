@@ -7,6 +7,8 @@
 	import Editor from './Editor.svelte';
 	import History from './History.svelte';
 	import Author from './Author.svelte';
+	import { colourRanges } from '$lib/project/colour-ranges.js';
+	import { recall, remember } from '$lib/storage/browser-memory.js';
 
 	/**
 	 * @type {{
@@ -44,6 +46,25 @@
 
 	/** Whether the versions of the sheet are on screen in place of the sheet. */
 	let inHistory = $state(false);
+
+	// On unless this device was told otherwise (decided for milestone 3). Kept
+	// as the storage choice says: in memory mode only for this tab.
+	const COLOURS_STORAGE_KEY = 'pad.authorColours';
+	let showColours = $state(recall(COLOURS_STORAGE_KEY) !== 'off');
+	function toggleColours() {
+		showColours = !showColours;
+		remember(COLOURS_STORAGE_KEY, showColours ? 'on' : 'off');
+	}
+
+	/** Who owns each stretch of the sheet on screen. */
+	function coloursOfActive() {
+		if (!active) return [];
+		const sheet = active;
+		return colourRanges(sheet.text, (client) => project.ownerOf(sheet.id, client), {
+			client: sheet.doc.clientID,
+			did: session.me.did
+		});
+	}
 
 	/** @param {string} id */
 	function choose(id) {
@@ -196,6 +217,17 @@
 			>
 				Versions
 			</button>
+			{#if !inHistory}
+				<button
+					class="px-2 py-1 text-sm text-link underline"
+					aria-pressed={showColours}
+					title="Each author's text in their colour. Only text written with a passkey has one."
+					onclick={toggleColours}
+					data-testid="colours-toggle"
+				>
+					{showColours ? 'Colours on' : 'Colours off'}
+				</button>
+			{/if}
 		{/if}
 	</nav>
 
@@ -206,7 +238,14 @@
 			{/key}
 		{:else if active}
 			{#key active.id}
-				<Editor text={active.text} {onRefused} />
+				<Editor
+					text={active.text}
+					{onRefused}
+					colours={coloursOfActive}
+					names={() => (active ? project.namesOn(active.id) : new Map())}
+					{showColours}
+					{changes}
+				/>
 			{/key}
 		{:else}
 			<div class="p-6" data-testid="no-sheets">

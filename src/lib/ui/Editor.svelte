@@ -5,16 +5,37 @@
 	 * CodeMirror as a plain text field, bound to the sheet's Yjs text. Typing
 	 * changes the Yjs text at once; a change that came from the log changes the
 	 * editor. There is no awareness channel: nothing but log entries travels.
+	 *
+	 * Each author's text has a background of their colour, when `showColours`
+	 * says so (decided for milestone 3: on unless switched off). The colours
+	 * are decorations only: they change nothing in the text or the log.
 	 */
 	import { onMount } from 'svelte';
-	import { EditorState } from '@codemirror/state';
-	import { EditorView, keymap, placeholder } from '@codemirror/view';
+	import { EditorState, StateEffect, StateField } from '@codemirror/state';
+	import { Decoration, EditorView, keymap, placeholder } from '@codemirror/view';
 	import { defaultKeymap } from '@codemirror/commands';
 	import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from 'y-codemirror.next';
 	import { MAX_INSERT_CHARS } from '$lib/project/entry.js';
+	import { authorHue, shortDid } from '$lib/identity/author.js';
 
-	/** @type {{ text: import('yjs').Text, onRefused?: () => void }} */
-	let { text, onRefused } = $props();
+	/**
+	 * @type {{
+	 *   text: import('yjs').Text,
+	 *   onRefused?: () => void,
+	 *   colours?: () => import('$lib/project/colour-ranges.js').ColourRange[],
+	 *   names?: () => Map<string, string>,
+	 *   showColours?: boolean,
+	 *   changes?: number
+	 * }}
+	 */
+	let {
+		text,
+		onRefused,
+		colours = () => [],
+		names = () => new Map(),
+		showColours = false,
+		changes = 0
+	} = $props();
 
 	/** @type {HTMLDivElement} */
 	let host;
@@ -42,8 +63,65 @@
 		return [];
 	});
 
+	/** Replaces the colours at once; between two, they move with the text. */
+	/** @type {import('@codemirror/state').StateEffectType<import('@codemirror/view').DecorationSet>} */
+	const setColours = StateEffect.define();
+	const colourField = StateField.define({
+		create: () => Decoration.none,
+		update(decorations, transaction) {
+			let next = decorations.map(transaction.changes);
+			for (const effect of transaction.effects) {
+				if (effect.is(setColours)) next = effect.value;
+			}
+			return next;
+		},
+		provide: (field) => EditorView.decorations.from(field)
+	});
+
+	/** @type {EditorView | null} */
+	let view = null;
+	let frame = 0;
+
+	/**
+	 * Read the colours again, once per frame at most, and never inside an
+	 * update of the editor: Yjs reports a change while the editor applies it.
+	 */
+	function recolour() {
+		if (frame || !view) return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			if (!view) return;
+			const length = view.state.doc.length;
+			const known = showColours ? names() : new Map();
+			const marks = [];
+			for (const { from, to, did } of showColours ? colours() : []) {
+				if (to > length) break;
+				const name = known.get(did);
+				marks.push(
+					Decoration.mark({
+						class: 'author-mark',
+						attributes: {
+							style: `--author-hue: ${authorHue(did)}`,
+							title: `${name ? `“${name}” ` : ''}${shortDid(did)}: written with this passkey`,
+							'data-author': did
+						}
+					}).range(from, to)
+				);
+			}
+			view.dispatch({ effects: setColours.of(Decoration.set(marks)) });
+		});
+	}
+
+	// Every change of the project counts: new text, and a signer that has
+	// just been read and gives text its colour.
+	$effect(() => {
+		void changes;
+		void showColours;
+		recolour();
+	});
+
 	onMount(() => {
-		const view = new EditorView({
+		view = new EditorView({
 			parent: host,
 			state: EditorState.create({
 				doc: text.toString(),
@@ -53,6 +131,7 @@
 					placeholder('Write here.'),
 					notTooMuchAtOnce,
 					yCollab(text, null),
+					colourField,
 					EditorView.contentAttributes.of({
 						'aria-label': 'Text of this sheet',
 						'data-testid': 'sheet-text'
@@ -62,7 +141,14 @@
 			})
 		});
 
-		return () => view.destroy();
+		recolour();
+
+		return () => {
+			cancelAnimationFrame(frame);
+			frame = 0;
+			view?.destroy();
+			view = null;
+		};
 	});
 </script>
 

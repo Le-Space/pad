@@ -17,6 +17,7 @@ import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
 import { isPasskeyIdentity } from '../identity/author.js';
+import { createAuthorship } from './authorship.js';
 import { createSheets, stateFrom } from './sheets.js';
 
 /**
@@ -84,6 +85,19 @@ export async function openProject(
 	 */
 	const history = new Map();
 
+	/** Whose client IDs are whose, per sheet. */
+	const authorship = createAuthorship();
+	/**
+	 * Who signed under each identity document, read once each (`author`).
+	 * Declared before the first fold, which already asks.
+	 *
+	 * @type {Map<string, Promise<{ did: string | null }>>}
+	 */
+	const authors = new Map();
+	/** What `authors` has answered so far, for those who cannot wait. */
+	/** @type {Map<string, { did: string | null }>} */
+	const resolved = new Map();
+
 	/** @param {any} entry */
 	function fold(entry) {
 		const value = readEntry(entry?.payload?.value);
@@ -91,6 +105,11 @@ export async function openProject(
 			refused += 1;
 			return;
 		}
+		const signer = String(entry.identity ?? '');
+		authorship.record(value.sheet, value.update, signer);
+		// Read who signed it now, so that the colours do not wait for somebody
+		// to open the versions.
+		void author(signer);
 		const versions = history.get(value.sheet) ?? { list: [], sorted: true };
 		versions.list.push({
 			hash: entry.hash,
@@ -300,9 +319,6 @@ export async function openProject(
 		return id;
 	}
 
-	/** @type {Map<string, Promise<{ did: string | null }>>} */
-	const authors = new Map();
-
 	/**
 	 * Who signed entries under one identity document: a passkey's DID, or
 	 * nobody anyone can name.
@@ -318,10 +334,56 @@ export async function openProject(
 		if (!known) {
 			known = Promise.resolve(orbitdb.identities?.getIdentity?.(identityHash))
 				.then((identity) => ({ did: isPasskeyIdentity(identity) ? identity.id : null }))
-				.catch(() => ({ did: null }));
+				.catch(() => ({ did: null }))
+				.then((answer) => {
+					resolved.set(identityHash, answer);
+					// A colour may have become known.
+					if (!closed) onChange?.();
+					return answer;
+				});
 			authors.set(identityHash, known);
 		}
 		return known;
+	}
+
+	/**
+	 * Who owns a client ID on a sheet: whose colour its text gets.
+	 *
+	 * @param {string} sheet
+	 * @param {number} client
+	 * @returns {string | null | undefined} a DID; null for nobody's; undefined
+	 *   while it cannot be told, or when nothing in the log wrote under it yet
+	 */
+	function ownerOf(sheet, client) {
+		return authorship.ownerOf(sheet, client, (identityHash) => resolved.get(identityHash));
+	}
+
+	/**
+	 * The name each passkey last gave on a sheet, as far as its signers are
+	 * read: what a tooltip says beside the DID.
+	 *
+	 * @param {string} sheet
+	 * @returns {Map<string, string>} DID to name
+	 */
+	function namesOn(sheet) {
+		/** @type {Map<string, string>} */
+		const names = new Map();
+		for (const version of versions(sheet)) {
+			const did = resolved.get(version.author)?.did;
+			if (did && version.name && !names.has(did)) names.set(did, version.name);
+		}
+		return names;
+	}
+
+	/**
+	 * Append a value to the log as it is, unchecked. For the browser tests,
+	 * which write what a forger would; anyone can do the same from a console.
+	 *
+	 * @param {unknown} value
+	 * @returns {Promise<string>} the entry's hash
+	 */
+	function appendAsIs(value) {
+		return db.add(value);
 	}
 
 	async function close() {
@@ -343,6 +405,9 @@ export async function openProject(
 		addSheet,
 		versions,
 		author,
+		ownerOf,
+		namesOn,
+		appendAsIs,
 		versionAt,
 		restore,
 		flush,

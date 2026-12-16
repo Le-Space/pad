@@ -16,6 +16,9 @@ import {
 import { getWebRTCEnabled } from './net/webrtc-settings.js';
 import { openProject } from './project/project.js';
 import { cleanName, isPasskeyIdentity } from './identity/author.js';
+import { colourRanges } from './project/colour-ranges.js';
+import { makeEntry } from './project/entry.js';
+import * as Y from 'yjs';
 
 /**
  * @param {string} words the project's three words, normalised
@@ -99,6 +102,38 @@ function installTestHook({ peerId, me, project }, relays) {
 				.versions(id)
 				.map(({ hash, at, author, restores, name }) => ({ hash, at, author, restores, name })),
 		getAuthor: (/** @type {string} */ identityHash) => project.author(identityHash),
+		getClientId: (/** @type {string} */ id) => project.sheets.get(id)?.doc.clientID ?? null,
+		getColours: (/** @type {string} */ id) => {
+			const sheet = project.sheets.get(id);
+			if (!sheet) return [];
+			return colourRanges(sheet.text, (client) => project.ownerOf(id, client), {
+				client: sheet.doc.clientID,
+				did: me.did
+			});
+		},
+		getOwner: (/** @type {string} */ id, /** @type {number} */ client) =>
+			project.ownerOf(id, client) ?? null,
+		// What a forger does: write, under this browser's own signature, text
+		// that claims another browser's client ID.
+		forgeUnder: async (
+			/** @type {string} */ id,
+			/** @type {number} */ client,
+			/** @type {string} */ words
+		) => {
+			const sheet = project.sheets.get(id);
+			if (!sheet) throw new Error(`No sheet ${id}`);
+			const forged = new Y.Doc();
+			Y.applyUpdate(forged, Y.encodeStateAsUpdate(sheet.doc));
+			// After reading the sheet in: Yjs moves a document that reads text
+			// under its own client ID to a new one.
+			forged.clientID = client;
+			/** @type {Uint8Array[]} */
+			const updates = [];
+			forged.on('update', (/** @type {Uint8Array} */ update) => updates.push(update));
+			forged.getText('text').insert(forged.getText('text').length, words);
+			forged.destroy();
+			return project.appendAsIs(makeEntry(id, updates[0], Date.now()));
+		},
 		getVersionText: async (/** @type {string} */ id, /** @type {string} */ hash) =>
 			(await project.versionAt(id, hash)).text,
 		settled: () => project.settled()

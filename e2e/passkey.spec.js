@@ -7,7 +7,7 @@
 // Every prompt is counted (`recordCeremonies`): how many a start costs is
 // what the start card promises, so it is asserted here.
 import { expect, test } from '@playwright/test';
-import { ask, connectedDirectly, textOf, type } from './support/pad.mjs';
+import { answerStartCard, ask, connectedDirectly, textOf, type } from './support/pad.mjs';
 import { addVirtualAuthenticator, recordCeremonies, takeCeremonies } from './support/webauthn.mjs';
 
 test.describe.configure({ mode: 'serial' });
@@ -53,22 +53,6 @@ async function newBrowser(browser, { passkey }) {
 		await addVirtualAuthenticator(page);
 	}
 	return page;
-}
-
-/**
- * Answer the start card and wait for the project.
- *
- * @param {Page} page
- * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use', name?: string,
- *   keep?: boolean, button: 'start-new' | 'start-open' }} choice
- */
-async function answerStartCard(page, { who, name, keep, button }) {
-	await page.getByTestId(`start-${who}`).check();
-	if (name != null) await page.getByTestId('start-name').fill(name);
-	if (keep != null) await page.getByTestId(keep ? 'start-keep' : 'start-memory').check();
-	await page.getByTestId(button).click();
-	await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
-	await page.waitForFunction(() => /** @type {any} */ (window).__padE2E != null);
 }
 
 test.beforeAll(async ({ browser }) => {
