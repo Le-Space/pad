@@ -10,7 +10,7 @@ overrides:
 
 patchedDependencies:
   '@orbitdb/core@4.0.4':
-    hash: feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d
+    hash: c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb
     path: patches/@orbitdb__core@4.0.4.patch
 
 importers:
@@ -82,7 +82,7 @@ importers:
         version: 13.0.3
       '@orbitdb/core':
         specifier: 4.0.4
-        version: 4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d)
+        version: 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
       blockstore-level:
         specifier: 4.0.1
         version: 4.0.1
@@ -5403,21 +5403,21 @@ snapshots:
     dependencies:
       iso-base: '@le-space/iso-base@4.3.0'
 
-  '@le-space/orbitdb-access-controller-decontact@0.1.0(@orbitdb/core@4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d))':
+  '@le-space/orbitdb-access-controller-decontact@0.1.0(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))':
     dependencies:
       '@ipld/dag-cbor': 9.2.7
       '@libp2p/crypto': 5.2.1
-      '@orbitdb/core': 4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d)
+      '@orbitdb/core': 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
       multiformats: 14.0.8
 
-  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.1(@orbitdb/core@4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d))':
+  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.1(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))':
     dependencies:
       '@ipld/dag-cbor': 10.0.1
       '@ipld/dag-ucan': 3.4.5
       '@le-space/ucanto-principal': 9.1.2
       '@libp2p/crypto': 5.1.24
       '@libp2p/logger': 6.2.17
-      '@orbitdb/core': 4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d)
+      '@orbitdb/core': 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
       '@simplewebauthn/browser': 13.3.0
       cbor-web: 9.0.2
       iso-base: '@le-space/iso-base@4.3.0'
@@ -6190,7 +6190,7 @@ snapshots:
 
   '@opentelemetry/api@1.10.0': {}
 
-  '@orbitdb/core@4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d)':
+  '@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)':
     dependencies:
       '@ipld/dag-cbor': 10.0.1
       '@libp2p/crypto': 5.2.1
@@ -8904,8 +8904,8 @@ snapshots:
       '@ipld/dag-cbor': 10.0.1
       '@ipld/dag-json': 11.0.0
       '@ipshipyard/libp2p-auto-tls': 2.0.2
-      '@le-space/orbitdb-access-controller-decontact': 0.1.0(@orbitdb/core@4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d))
-      '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.1(@orbitdb/core@4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d))
+      '@le-space/orbitdb-access-controller-decontact': 0.1.0(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
+      '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.1(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
       '@libp2p/autonat': 3.0.24
       '@libp2p/bootstrap': 12.0.27
       '@libp2p/circuit-relay-v2': 4.2.9
@@ -8927,7 +8927,7 @@ snapshots:
       '@libp2p/websockets': 10.1.17
       '@multiformats/multiaddr': 13.0.3
       '@multiformats/multiaddr-matcher': 1.8.0
-      '@orbitdb/core': 4.0.4(patch_hash=feb84c1e7cb2055e94187485f434a5be3059142dc0cde4aba4e7ec24145afa8d)
+      '@orbitdb/core': 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
       '@orbitdb/identity-provider-did': 1.0.2
       blockstore-level: 4.0.1
       datastore-level: 13.0.1
