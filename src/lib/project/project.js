@@ -45,11 +45,19 @@ const RETRY_MS = 2_000;
  * @param {number} [options.pauseMs] how long typing has to rest before an entry is written
  * @param {number} [options.atLatestMs] how long typing without a rest may delay an entry
  * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey
+ * @param {() => unknown} [options.beforeFirstWrite] awaited once, before this browser's first entry
  */
 export async function openProject(
 	orbitdb,
 	words,
-	{ onChange, onError = console.error, pauseMs = 400, atLatestMs = 2_000, authorName = null } = {}
+	{
+		onChange,
+		onError = console.error,
+		pauseMs = 400,
+		atLatestMs = 2_000,
+		authorName = null,
+		beforeFirstWrite
+	} = {}
 ) {
 	const db = await orbitdb.open(projectDatabaseName(words), {
 		// `events`, not a type of our own: a relay can only hold a database
@@ -193,6 +201,9 @@ export async function openProject(
 
 	let writes = Promise.resolve();
 
+	/** @type {Promise<unknown> | null} */
+	let firstWrite = null;
+
 	/**
 	 * Append what was typed on one sheet since the last entry.
 	 *
@@ -207,6 +218,11 @@ export async function openProject(
 		writing += 1;
 		writes = writes
 			.then(async () => {
+				// Its failure is reported, and holds up no entry.
+				firstWrite ??= Promise.resolve()
+					.then(() => beforeFirstWrite?.())
+					.catch(onError);
+				await firstWrite;
 				for (const update of inEntrySizedPieces(waiting.updates)) {
 					await db.add(
 						makeEntry(sheet, update, Date.now(), { restores: waiting.restores, name: authorName })

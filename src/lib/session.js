@@ -17,6 +17,13 @@ import { getWebRTCEnabled } from './net/webrtc-settings.js';
 import { openProject } from './project/project.js';
 import { cleanName, isPasskeyIdentity } from './identity/author.js';
 import { colourRanges } from './project/colour-ranges.js';
+import {
+	createCarriedDocuments,
+	identityTopic,
+	offerIdentityBlocks,
+	receiveIdentityBlocks,
+	withCarriedIdentityDocuments
+} from './identity/identity-documents.js';
 import { makeEntry } from './project/entry.js';
 import * as Y from 'yjs';
 
@@ -35,12 +42,43 @@ export async function openSession(words, { onChange, passkey = null } = {}) {
 		throw error;
 	}
 	const identity = node.orbitdb.identity;
+	// Before the project opens: its first entries already ask for identity
+	// documents, and one may come over gossipsub (identity-documents.js).
+	const carried = createCarriedDocuments();
+	withCarriedIdentityDocuments(node.orbitdb.identities, carried);
 	// Who this browser writes as. A name only with a passkey: without one,
 	// entries say "anonymous", whatever was typed.
 	const me = isPasskeyIdentity(identity)
 		? { did: identity.id, name: cleanName(passkey?.name) }
 		: { did: null, name: null };
-	const project = await openProject(node.orbitdb, words, { onChange, authorName: me.name });
+	const pubsub = node.libp2p.services.pubsub;
+	/** Set once the project is open; nothing is written before. */
+	let topic = '';
+	// This session's identity document goes out only once it has written: an
+	// entry then names it, and a reader who never writes stays unannounced.
+	let wrote = false;
+	const project = await openProject(node.orbitdb, words, {
+		onChange,
+		authorName: me.name,
+		beforeFirstWrite: () => {
+			wrote = true;
+			// Ahead of the entry, for the peers already here. Order is not
+			// guaranteed; withCarriedIdentityDocuments takes either.
+			return offerIdentityBlocks(pubsub, topic, [identity.bytes]);
+		}
+	});
+	topic = identityTopic(project.address);
+	/** Identity documents this session heard on the project's topic, by hash. */
+	const heard = new Set();
+	const stopHearing = receiveIdentityBlocks({
+		pubsub,
+		blockstore: node.helia.blockstore,
+		topic,
+		carried,
+		// For the peers that join later.
+		ownDocument: () => (wrote ? identity.bytes : null),
+		onFiled: (hash) => heard.add(hash)
+	});
 	const stopWatching = onConnectionsChanged(() => onChange?.());
 	const relays = relayPeerIds();
 
@@ -61,22 +99,23 @@ export async function openSession(words, { onChange, passkey = null } = {}) {
 
 	async function close() {
 		stopWatching();
+		stopHearing();
 		await project.close();
 		await stopNode();
 	}
 
 	const session = { peerId: node.peerId, me, project, status, close };
-	installTestHook(session, relays);
+	installTestHook({ ...session, heard, identityHash: identity.hash }, relays);
 	return session;
 }
 
 /**
  * What the browser tests read. Present only in a build made for them.
  *
- * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>> }} session
+ * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>>, heard: Set<string>, identityHash: string }} session
  * @param {Set<string>} relays
  */
-function installTestHook({ peerId, me, project }, relays) {
+function installTestHook({ peerId, me, project, heard, identityHash }, relays) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
@@ -102,6 +141,9 @@ function installTestHook({ peerId, me, project }, relays) {
 				.versions(id)
 				.map(({ hash, at, author, restores, name }) => ({ hash, at, author, restores, name })),
 		getAuthor: (/** @type {string} */ identityHash) => project.author(identityHash),
+		getHeardIdentities: () => Array.from(heard),
+		// The hash of the identity document this browser signs with.
+		getOwnIdentity: () => identityHash,
 		getClientId: (/** @type {string} */ id) => project.sheets.get(id)?.doc.clientID ?? null,
 		getColours: (/** @type {string} */ id) => {
 			const sheet = project.sheets.get(id);

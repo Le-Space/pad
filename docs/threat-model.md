@@ -5,9 +5,9 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is:** milestone 3, two parts of three: writing with a
-> passkey, every version saying whose passkey signed it, and each author's text
-> in their colour. This page describes that,
+> **Where the code is:** milestone 3: writing with a passkey, every version
+> saying whose passkey signed it, each author's text in their colour, and the
+> identity documents travelling beside the entries. This page describes that,
 > and changes in the same pull request as the code it describes. The table at
 > the end says what the later milestones are planned to change; none of that is
 > built.
@@ -112,6 +112,13 @@ security@le-space.de.
 - **A prompt you did not ask for.** The passkey is asked only after a click on
   the start card. Each later prompt is announced first, with what it is for,
   and starts only from your click.
+- **Being announced by reading.** A browser sends the identity document it
+  signs with, on the project's topic, only once it has written an entry there:
+  from then on its entries name that document anyway. A browser that only
+  reads announces nothing; others in the project see a peer, not a passkey.
+  The documents are public and ask nothing of who receives them: one is filed
+  under the hash of its bytes, and OrbitDB checks it as it checks one fetched
+  from the network.
 
 ## What it cannot protect against
 
@@ -188,8 +195,7 @@ security@le-space.de.
 
 ## What the milestones change
 
-Milestones 4 and 5 are planned, not built, and milestone 3 is half built. The
-right-hand column is what each one will still leave open as designed; it is
+Milestones 4 and 5 are planned, not built. The right-hand column is what each one will still leave open as designed; it is
 filled in exactly when the milestone is built.
 
 | Milestone            | Adds                                                                               | Still open                                                                                                                                                                                                                                                                         |
