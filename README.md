@@ -4,11 +4,12 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 2.** A project with several sheets behind a link, two
-> browsers writing on it together, and every save a version that can be looked
-> at and restored. Passkeys, encryption and the archive are the milestones
-> below. Every push to `main` is tested, published to Aleph IPFS and linked to
-> <https://pad.le-space.de>.
+> **Status: milestone 3, first part.** A project with several sheets behind a
+> link, two browsers writing on it together, every save a version that can be
+> looked at and restored, and a passkey to write with: every version says whose
+> passkey signed it. Colours in the text, encryption and the archive are still
+> to come. Every push to `main` is tested, published to Aleph IPFS and linked
+> to <https://pad.le-space.de>.
 
 Until encryption arrives with milestone 4, **everything written into a project
 is public and editable by anyone who has or guesses its three words.** What
@@ -37,6 +38,10 @@ that a new device does not wait for a project's whole history.
 - **A version** is an entry, named by its hash. What the sheet said then is
   what the entries before it fold to. Restoring one appends entries and
   rewrites nothing.
+- **An author** is a passkey's DID, checked with every entry, and the name its
+  owner typed, which is not; or "anonymous" without a passkey. The key that
+  signs is derived from the passkey and held in memory only, so every session
+  asks the passkey again.
 
 Why these, what the alternatives were and what they cost in bytes and
 milliseconds: [docs/design.md](docs/design.md).
@@ -65,17 +70,20 @@ pad is one package and shares no code at build time. What it has in common with
 [Le-Space/simple-todo](https://github.com/Le-Space/simple-todo) was copied from
 commit `dc4ae8d`:
 
-| Here                                 | From simple-todo                                   | Changed                                                               |
-| ------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------- |
-| `src/lib/net/`                       | `packages/net/src/`                                | one import path, the storage key prefix                               |
-| `src/lib/p2p/node.js`                | `apps/collab01/src/lib/p2p.js`                     | dialling and relay reservation kept; the todo database and forms gone |
-| `src/lib/storage/`                   | `packages/todo/src/` (storage choice)              | names start with `pad`; OrbitDB's memory storage is loaded on demand  |
-| `src/lib/words/`                     | `packages/todo/src/spanish-mnemonic.js`            | storage key prefix, one unused constant removed                       |
-| `e2e/support/start-e2e-server.mjs`   | `packages/e2e-kit/src/`                            | its own ports, no `chapter.json`                                      |
-| `tools/aleph/`                       | `tools/aleph/` and `packages/net/src/`             | two import paths                                                      |
-| `patches/@orbitdb__core@4.0.4.patch` | `patches/` at `2deffb6` (Le-Space/simple-todo#204) | nothing                                                               |
-| the policy in `svelte.config.js`     | `apps/archived01/svelte.config.js`                 | nothing but the comments                                              |
-| the versions in `package.json`       | what `apps/collab01` resolves in `pnpm-lock.yaml`  | pinned exactly                                                        |
+| Here                                       | From simple-todo                                          | Changed                                                               |
+| ------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------- |
+| `src/lib/net/`                             | `packages/net/src/`                                       | one import path, the storage key prefix                               |
+| `src/lib/p2p/node.js`                      | `apps/collab01/src/lib/p2p.js`                            | dialling and relay reservation kept; the todo database and forms gone |
+| `src/lib/storage/`                         | `packages/todo/src/` (storage choice)                     | names start with `pad`; OrbitDB's memory storage is loaded on demand  |
+| `src/lib/words/`                           | `packages/todo/src/spanish-mnemonic.js`                   | storage key prefix, one unused constant removed                       |
+| `e2e/support/start-e2e-server.mjs`         | `packages/e2e-kit/src/`                                   | its own ports, no `chapter.json`                                      |
+| `tools/aleph/`                             | `tools/aleph/` and `packages/net/src/`                    | two import paths                                                      |
+| `patches/@orbitdb__core@4.0.4.patch`       | `patches/` at `2deffb6` (Le-Space/simple-todo#204)        | nothing                                                               |
+| the policy in `svelte.config.js`           | `apps/archived01/svelte.config.js`                        | nothing but the comments                                              |
+| the versions in `package.json`             | what `apps/collab01` resolves in `pnpm-lock.yaml`         | pinned exactly                                                        |
+| `src/lib/identity/passkey.js`              | `apps/passkey01/src/lib/passkey-identity.js` at `fafe154` | its storage key; only the passkey's public part is ever kept          |
+| `src/lib/identity/restored-signing-key.js` | `packages/todo/src/restored-signing-key.js` at `fafe154`  | nothing                                                               |
+| `e2e/support/webauthn.mjs`                 | `packages/e2e-kit/src/webauthn.mjs` at `fafe154`          | one comment                                                           |
 
 ## Built on
 
@@ -88,6 +96,8 @@ commit `dc4ae8d`:
   [libp2p](https://github.com/libp2p/js-libp2p): blocks and connections
 - [orbitdb-relay](https://github.com/NiKrause/orbitdb-relay): the relay that
   introduces peers and holds a copy
+- [orbitdb-identity-provider-webauthn-did](https://github.com/Le-Space/orbitdb-identity-provider-webauthn-did):
+  a passkey as an OrbitDB identity
 
 ## License
 

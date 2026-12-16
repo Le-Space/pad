@@ -51,3 +51,16 @@ html {
 	background: var(--bg);
 	color: var(--text);
 }
+
+/*
+	The provider's <passkey-step-dialog>, between two passkey prompts, in pad's
+	colours. Its own defaults would sit beside the theme rather than in it.
+*/
+passkey-step-dialog {
+	--passkey-step-background: var(--surface);
+	--passkey-step-color: var(--text);
+	--passkey-step-muted: var(--faint);
+	--passkey-step-border: var(--border);
+	--passkey-step-accent: var(--heading);
+	--passkey-step-on-accent: var(--bg);
+}

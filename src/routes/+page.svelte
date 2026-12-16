@@ -5,9 +5,17 @@
 	 * Nothing connects and nothing heavy loads until the start screen was
 	 * answered: the node, the log and the editor are imported by that click.
 	 */
+	import { onMount } from 'svelte';
 	import { parseLink } from '$lib/project/link.js';
 	import { generateSpanishMnemonic } from '$lib/words/spanish-mnemonic.js';
-	import { honourStorageChoice } from '$lib/storage/browser-memory.js';
+	import { honourStorageChoice, recall, remember } from '$lib/storage/browser-memory.js';
+	// Between two passkey prompts, what the next one is for: the provider's
+	// step module and its element, nothing else of it.
+	import {
+		connectPasskeyStepDialog,
+		withPasskeySteps,
+		PasskeyStepCancelled
+	} from '@le-space/orbitdb-identity-provider-webauthn-did/elements';
 	import {
 		getPersistentStorageEnabled,
 		setPersistentStorageEnabled,
@@ -21,7 +29,12 @@
 	const link = parseLink(location.hash);
 	const keptBefore = getPersistentStorageEnabled();
 
+	const NAME_STORAGE_KEY = 'pad.authorName';
+
 	let keep = $state(keptBefore);
+	/** @type {'none' | 'create' | 'use'} */
+	let who = $state('none');
+	let name = $state(recall(NAME_STORAGE_KEY) ?? '');
 	let busy = $state(false);
 	let error = $state('');
 	let changes = $state(0);
@@ -31,6 +44,32 @@
 	/** @type {typeof import('$lib/ui/Pad.svelte').default | null} */
 	let Pad = $state.raw(null);
 
+	/** @type {any} The <passkey-step-dialog> on this page. */
+	let passkeyStepDialog;
+
+	onMount(() => {
+		// Test builds: the virtual authenticator needs no word in between, and
+		// every spec that uses a passkey would have to click through it. A spec
+		// that is about the dialog asks for it.
+		if (
+			import.meta.env.VITE_E2E === 'true' &&
+			!(/** @type {any} */ (globalThis).__padPasskeySteps)
+		) {
+			return;
+		}
+		return connectPasskeyStepDialog(passkeyStepDialog);
+	});
+
+	/**
+	 * What a start with a passkey needs before its first prompt, loaded as
+	 * soon as somebody picks a passkey: the first prompt has to follow the
+	 * click on "Start" closely, and some browsers refuse it otherwise.
+	 */
+	const loadPasskey = () => import('$lib/identity/passkey.js');
+	$effect(() => {
+		if (who !== 'none') void loadPasskey();
+	});
+
 	/** @param {{ keep: boolean, fresh: boolean }} choice */
 	async function start({ keep: keepHere, fresh }) {
 		busy = true;
@@ -38,26 +77,71 @@
 		try {
 			setPersistentStorageEnabled(keepHere);
 			// Asking to keep nothing after having kept something means that, too.
-			if (!keepHere && keptBefore) await wipePersistentStorage();
+			const wiping = !keepHere && keptBefore;
+			if (wiping) await wipePersistentStorage();
 
 			const words = !fresh && link.words ? link.words : generateSpanishMnemonic();
-			const [{ openSession }, pad] = await Promise.all([
-				import('$lib/session.js'),
-				import('$lib/ui/Pad.svelte')
-			]);
-			const opened = await openSession(words, { onChange: () => (changes += 1) });
+			const opened =
+				who === 'none'
+					? await openWith(words, null)
+					: await startWithPasskey(words, { askFirst: wiping });
+			if (!opened) return;
 			// Whoever starts a project writes its first sheet. Whoever opens one
 			// by its link waits for what is there.
-			if (fresh || !link.words) opened.project.addSheet('Sheet 1');
+			if (fresh || !link.words) opened.session.project.addSheet('Sheet 1');
 
-			Pad = pad.default;
-			session = opened;
+			Pad = opened.Pad;
+			session = opened.session;
 		} catch (cause) {
 			console.error(cause);
-			error = `pad could not start: ${cause instanceof Error ? cause.message : String(cause)}`;
+			error =
+				cause instanceof PasskeyStepCancelled
+					? 'Stopped before the passkey was asked. Nothing was written.'
+					: `pad could not start: ${cause instanceof Error ? cause.message : String(cause)}`;
 		} finally {
 			busy = false;
 		}
+	}
+
+	/**
+	 * Every prompt of the start is numbered, and every one after the first is
+	 * announced by the dialog and started by its button.
+	 *
+	 * @param {string} words
+	 * @param {{ askFirst: boolean }} options deleting what was kept took a moment, so
+	 *   the click on "Start" may be too long ago for the first prompt too
+	 */
+	async function startWithPasskey(words, { askFirst }) {
+		const passkey = await loadPasskey();
+		const mode = who === 'create' ? 'create' : 'use';
+		const typed = name.trim();
+		if (typed) remember(NAME_STORAGE_KEY, typed);
+
+		return withPasskeySteps({ of: passkey.promptsFor(mode), askFirst }, async () => {
+			const credential =
+				mode === 'create'
+					? await passkey.createPasskeyCredential({ name: typed || null })
+					: await passkey.findPasskeyCredential();
+			if (!credential) {
+				error =
+					'This device has no passkey for pad on this address. Create one, or start without a passkey.';
+				return null;
+			}
+			return openWith(words, { credential, name: typed || null });
+		});
+	}
+
+	/**
+	 * @param {string} words
+	 * @param {{ credential: any, name: string | null } | null} passkey
+	 */
+	async function openWith(words, passkey) {
+		const [{ openSession }, pad] = await Promise.all([
+			import('$lib/session.js'),
+			import('$lib/ui/Pad.svelte')
+		]);
+		const opened = await openSession(words, { onChange: () => (changes += 1), passkey });
+		return { session: opened, Pad: pad.default };
 	}
 
 	const versions = [
@@ -75,8 +159,10 @@
 {#if session && Pad}
 	<Pad {session} {changes} wanted={link.sheet} />
 {:else}
-	<StartCard {link} bind:keep {busy} {error} onStart={start} />
+	<StartCard {link} bind:keep bind:who bind:name {busy} {error} onStart={start} />
 {/if}
+
+<passkey-step-dialog bind:this={passkeyStepDialog} lang="en"></passkey-step-dialog>
 
 <footer class="mx-auto max-w-4xl px-4 pt-4 pb-6 text-sm text-faint" class:text-center={!session}>
 	<p data-testid="stack">

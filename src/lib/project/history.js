@@ -16,8 +16,9 @@
  * @property {number} at when, by its author's own clock
  * @property {number} time the log's clock, which orders entries
  * @property {string} clockId whose clock that was
- * @property {string} author the identity that signed the entry
+ * @property {string} author the identity that signed the entry: the hash of its document
  * @property {string | null} restores the version its author says it restores
+ * @property {string | null} name the name its author gives, if any
  */
 
 /**

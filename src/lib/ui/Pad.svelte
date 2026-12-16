@@ -6,6 +6,7 @@
 	import { buildHash, buildLink, parseLink } from '$lib/project/link.js';
 	import Editor from './Editor.svelte';
 	import History from './History.svelte';
+	import Author from './Author.svelte';
 
 	/**
 	 * @type {{
@@ -121,6 +122,9 @@
 		>
 			{copied ? 'Copied' : 'Copy link'}
 		</button>
+		<p class="text-sm text-faint" data-testid="me" data-did={session.me.did ?? ''}>
+			Writing as <Author did={session.me.did} name={session.me.name} />
+		</p>
 		<p class="ml-auto flex flex-wrap gap-x-3 text-sm text-faint" aria-live="polite">
 			<span data-testid="status-relay" data-connected={status.relay}>
 				{status.relay ? 'Relay connected' : 'No relay'}

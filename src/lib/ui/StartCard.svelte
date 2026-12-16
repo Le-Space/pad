@@ -6,16 +6,28 @@
 	 * button is what starts it.
 	 */
 
+	import { MAX_NAME_CHARS } from '$lib/identity/author.js';
+
 	/**
 	 * @type {{
 	 *   link: import('$lib/project/link.js').PadLink,
 	 *   keep: boolean,
+	 *   who: 'none' | 'create' | 'use',
+	 *   name: string,
 	 *   busy: boolean,
 	 *   error: string,
 	 *   onStart: (choice: { keep: boolean, fresh: boolean }) => void
 	 * }}
 	 */
-	let { link, keep = $bindable(false), busy, error, onStart } = $props();
+	let {
+		link,
+		keep = $bindable(false),
+		who = $bindable('none'),
+		name = $bindable(''),
+		busy,
+		error,
+		onStart
+	} = $props();
 
 	const THREAT_MODEL = 'https://github.com/Le-Space/pad/blob/main/docs/threat-model.md';
 </script>
@@ -59,6 +71,68 @@
 			>
 		</p>
 	</div>
+
+	<fieldset class="mt-5 text-sm">
+		<legend class="font-semibold text-heading">Who writes</legend>
+		<label class="mt-2 flex items-start gap-2">
+			<input
+				type="radio"
+				name="who"
+				class="mt-1"
+				checked={who === 'none'}
+				onchange={() => (who = 'none')}
+				data-testid="start-anonymous"
+			/>
+			<span
+				><span class="text-heading">Without a passkey.</span> What you write says “anonymous”.</span
+			>
+		</label>
+		<label class="mt-2 flex items-start gap-2">
+			<input
+				type="radio"
+				name="who"
+				class="mt-1"
+				checked={who === 'create'}
+				onchange={() => (who = 'create')}
+				data-testid="start-passkey-create"
+			/>
+			<span
+				><span class="text-heading">Create a passkey.</span> Your device asks three times: for the passkey,
+				for a key from it, and to sign who you are.</span
+			>
+		</label>
+		<label class="mt-2 flex items-start gap-2">
+			<input
+				type="radio"
+				name="who"
+				class="mt-1"
+				checked={who === 'use'}
+				onchange={() => (who = 'use')}
+				data-testid="start-passkey-use"
+			/>
+			<span
+				><span class="text-heading">Use my passkey.</span> Your device asks once if this browser kept
+				it, three times if not. The key it gives is never stored, so this comes again after every reload.</span
+			>
+		</label>
+		{#if who !== 'none'}
+			<label class="mt-3 block">
+				<span class="text-heading">Your name</span> <span class="text-faint">(may stay empty)</span>
+				<input
+					class="mt-1 block w-full rounded-md border border-border bg-bg px-2 py-1 text-heading"
+					bind:value={name}
+					maxlength={MAX_NAME_CHARS}
+					autocomplete="nickname"
+					data-testid="start-name"
+				/>
+			</label>
+			<p class="mt-2 text-faint">
+				The name travels with everything you write, and everyone with the link reads it. Anyone
+				could type the same name; what is checked is your passkey. A passkey made here works on this
+				address only.
+			</p>
+		{/if}
+	</fieldset>
 
 	<fieldset class="mt-5 text-sm">
 		<legend class="font-semibold text-heading">On this device</legend>

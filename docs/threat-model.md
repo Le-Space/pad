@@ -5,9 +5,11 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is:** milestone 2. This page describes that, and changes in
-> the same pull request as the code it describes. The table at the end says
-> what the later milestones are planned to change; none of that is built.
+> **Where the code is:** milestone 3, its first part: writing with a passkey,
+> and every version saying whose passkey signed it. This page describes that,
+> and changes in the same pull request as the code it describes. The table at
+> the end says what the later milestones are planned to change; none of that is
+> built.
 
 The short version until milestone 4: **treat everything you write as public,
 and editable by anyone who has or guesses the project's three words.**
@@ -17,14 +19,17 @@ security@le-space.de.
 
 ## What is at stake
 
-| Asset               | Until the milestone that changes it                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                                                                               |
-| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                                                                               |
-| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.**                                                        |
-| The author key      | A software key OrbitDB generates. Nobody is asked who they are. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. |
-| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                           |
-| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                              |
+| Asset               | Until the milestone that changes it                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                                                                                           |
+| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                                                                                           |
+| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.**                                                                    |
+| The author key      | Without a passkey: a software key OrbitDB generates. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. With a passkey: below. |
+| A passkey's DID     | The passkey's own public key, written as `did:key:…`. Public: it stands beside every entry its owner writes, in every project on this address.                                                          |
+| The signing key     | Derived from the passkey's PRF output, so one passkey gives one key on every device. Held in the page's memory only, in both storage choices, and asked from the passkey again every session.           |
+| The author's name   | What its author typed on the start card. It travels in every entry they write, readable by the relay and by anyone with the link until milestone 4. Nothing checks it.                                  |
+| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                       |
+| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                          |
 
 ## Who is involved, and what each one can do
 
@@ -86,6 +91,27 @@ security@le-space.de.
   version 1 entry, names no valid sheet, carries more than 256 KiB or is no
   Yjs update is skipped, and the sheets stay as they were.
 
+## What milestone 3 protects against
+
+- **Writing under somebody else's passkey.** An entry enters a log only with
+  a valid signature by the key its identity names, and a passkey identity
+  names that key in a statement the passkey itself signed. Without the passkey
+  (the device, and its fingerprint, face or PIN) nobody makes an entry that
+  shows its DID.
+- **A signature made for something else standing in for an identity.**
+  Identity statements in the provider's first format are refused
+  (`acceptLegacyProofs: false`): their challenge was a bare hash, so one
+  signature made for anything else could have served as one. pad never wrote
+  them.
+- **The signing key on the disk.** It lives in the page's memory and nowhere
+  else, also when you chose to keep the project. A copied browser profile
+  holds the passkey's public part and its signed identity statement, both
+  public, and no key to write with. The price: every session asks the passkey
+  again, once if this browser kept its public part, three times if not.
+- **A prompt you did not ask for.** The passkey is asked only after a click on
+  the start card. Each later prompt is announced first, with what it is for,
+  and starts only from your click.
+
 ## What it cannot protect against
 
 - **Anyone reading your sheets.** No encryption before milestone 4. Do not type
@@ -97,11 +123,28 @@ security@le-space.de.
 - **A restore that is none.** "Says it restores …" in the list of versions is
   what the entry's author states. The entry is an update like any other and
   can change the sheet to anything.
-- **Not knowing who wrote what.** Before milestone 3 an entry is signed by a
-  key that was generated a moment ago and belongs to nobody in particular. The
-  signature proves "the same browser session", never "Alice". The few
-  characters shown after "by" in the list of versions are the end of that
-  key's identity and name nobody.
+- **Not knowing who wrote what, without a passkey.** An entry written without
+  one is signed by a key that was generated a moment ago and belongs to nobody
+  in particular. The signature proves "the same browser session", never
+  "Alice", and the list of versions says "anonymous".
+- **A name that is not who it says.** With a passkey, what is checked is the
+  DID: the same eight characters and the same colour mean the same passkey.
+  The name in quotes beside it is what its author typed, and anyone can type
+  "Alice". That a DID is Alice's you learn outside pad, by comparing it with
+  her. Eight characters are about 47 bits: finding a passkey whose DID ends the
+  same way is a large computation, but not out of reach for someone
+  determined. The whole DID is one hover away; compare that when it matters.
+  Colours are only a help: 360 hues collide.
+- **Being recognised across projects.** A passkey has one DID, on every
+  project you write in on this address. Anyone who reads two of them, the
+  relay among them, sees that the same passkey wrote in both. Write without a
+  passkey where that matters.
+- **Somebody with your unlocked device.** Whoever can unlock your passkey can
+  write as you. And a lost passkey is a lost author: a new one is a new DID,
+  and nothing links the two.
+- **Writing stays open to all.** A passkey says who wrote; it stops nobody.
+  Anyone with the link can still change or empty a sheet, with a passkey or
+  without.
 - **A wrong time on an entry.** The time shown with a version is its author's
   own clock, as the author states it. It is not proven, in any milestone. The
   order of the versions does not depend on it; the order of the sheets does,
@@ -117,8 +160,10 @@ security@le-space.de.
   published one. Your own Kubo node or IPFS Companion fetches by CID instead of
   trusting a gateway.
 - **A copied browser profile, if you chose to keep things on the device.**
-  Text, blocks and the author key are then stored unencrypted. Whoever copies
-  the profile has the project and can write as that browser.
+  Text and blocks are then stored unencrypted; so is the author key of a
+  browser that writes without a passkey. Whoever copies the profile has the
+  project and can write as that browser. A passkey's signing key is not kept,
+  so nobody writes as the passkey without it.
 - **Losing the project.** In memory mode nothing survives a reload on your
   side; the project exists only as long as a relay or another peer holds it.
   "Saved" means written to this browser's log, and "Relay connected" that a
@@ -129,15 +174,15 @@ security@le-space.de.
 
 ## What the milestones change
 
-Milestones 2 to 5 are planned, not built. The right-hand column is what each
-one will still leave open as designed; it is filled in exactly when the
-milestone is built.
+Milestones 4 and 5 are planned, not built, and milestone 3 is half built. The
+right-hand column is what each one will still leave open as designed; it is
+filled in exactly when the milestone is built.
 
 | Milestone            | Adds                                                                               | Still open                                                                                                                                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.         | Everything above.                                                                                                                                                                                                                                                         |
 | 2 Versions           | Every save is a version; any of them can be restored.                              | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                           |
-| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.        | Reading and writing are as open as before. How the signing key is held is described when it is built.                                                                                                                                                                     |
+| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.        | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. Colours in the text itself come with the second part.             |
 | 4 Encryption         | Sealed entries; the project key reaches a member wrapped to that member's own key. | A member who was removed keeps the keys they were given and what was written under them. Who wrote, how often, how much and when stays visible, to a relay too. The key handover uses X25519, which is not post-quantum; its envelope carries a version so it can change. |
 | 5 Archive            | The log archived outside the browser as sealed increments.                         | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                               |
 
