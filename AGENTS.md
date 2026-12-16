@@ -141,6 +141,16 @@ which must print 3.
 - **The name is a claim.** It is cleaned when written and when read
   (`cleanName`), shown in quotes, and shown only beside a passkey's DID. A
   version without a passkey is "anonymous", whatever its entry says.
+- **Colours rest on client IDs, which nobody signs.** `authorship.js` keeps,
+  per sheet and client ID, every identity document that wrote under it; the
+  client ID is an author's only while all of them resolve to one DID
+  (decided: contested means nobody's). The rule must not depend on the order
+  entries arrive in. `colour-ranges.js` reads Yjs's item list (`_start`,
+  `right`), which has no public API; its spec notices if that moves.
+- **Yjs moves a document to a new client ID** when it reads text under its
+  own. That is what lets a robbed author write on in their colour; it is also
+  why a forger, and the test hook `forgeUnder`, set the client ID only after
+  reading the sheet in. A test that forges any other way forges nothing.
 
 ## Security rules that are already decided
 

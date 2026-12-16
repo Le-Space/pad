@@ -5,8 +5,9 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is:** milestone 3, its first part: writing with a passkey,
-> and every version saying whose passkey signed it. This page describes that,
+> **Where the code is:** milestone 3, two parts of three: writing with a
+> passkey, every version saying whose passkey signed it, and each author's text
+> in their colour. This page describes that,
 > and changes in the same pull request as the code it describes. The table at
 > the end says what the later milestones are planned to change; none of that is
 > built.
@@ -131,10 +132,23 @@ security@le-space.de.
   DID: the same eight characters and the same colour mean the same passkey.
   The name in quotes beside it is what its author typed, and anyone can type
   "Alice". That a DID is Alice's you learn outside pad, by comparing it with
-  her. Eight characters are about 47 bits: finding a passkey whose DID ends the
-  same way is a large computation, but not out of reach for someone
+  Alice. Eight characters are about 47 bits: finding a passkey whose DID ends
+  the same way is a large computation, but not out of reach for someone
   determined. The whole DID is one hover away; compare that when it matters.
   Colours are only a help: 360 hues collide.
+- **Colours in the text that prove more than they do.** A character has the
+  colour of the passkey whose entries wrote it, but the link between the two
+  is a number Yjs picks at random for each browser and sheet (its client ID),
+  and nothing signs that number. So pad colours a client ID's text only while
+  every entry that wrote under it was signed by one passkey. Once a second
+  author writes under the same number, its text has no colour, in every
+  browser. A forger can take an author's colour away this way, but cannot give
+  it to text of their own. The author's browser notices that its number is in
+  use and writes on under a new one, so what the author types afterwards has
+  their colour again; what they wrote before stays without.
+- **A colour that says who typed, not who meant it.** Restored text has the
+  colour of whoever restored it, and pasted text that of whoever pasted it.
+  A deletion has no colour at all.
 - **Being recognised across projects.** A passkey has one DID, on every
   project you write in on this address. Anyone who reads two of them, the
   relay among them, sees that the same passkey wrote in both. Write without a
@@ -178,13 +192,13 @@ Milestones 4 and 5 are planned, not built, and milestone 3 is half built. The
 right-hand column is what each one will still leave open as designed; it is
 filled in exactly when the milestone is built.
 
-| Milestone            | Adds                                                                               | Still open                                                                                                                                                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.         | Everything above.                                                                                                                                                                                                                                                         |
-| 2 Versions           | Every save is a version; any of them can be restored.                              | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                           |
-| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.        | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. Colours in the text itself come with the second part.             |
-| 4 Encryption         | Sealed entries; the project key reaches a member wrapped to that member's own key. | A member who was removed keeps the keys they were given and what was written under them. Who wrote, how often, how much and when stays visible, to a relay too. The key handover uses X25519, which is not post-quantum; its envelope carries a version so it can change. |
-| 5 Archive            | The log archived outside the browser as sealed increments.                         | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                               |
+| Milestone            | Adds                                                                               | Still open                                                                                                                                                                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.         | Everything above.                                                                                                                                                                                                                                                                  |
+| 2 Versions           | Every save is a version; any of them can be restored.                              | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                                    |
+| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.        | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. A colour in the text rests on an unsigned client ID: contested means none. |
+| 4 Encryption         | Sealed entries; the project key reaches a member wrapped to that member's own key. | A member who was removed keeps the keys they were given and what was written under them. Who wrote, how often, how much and when stays visible, to a relay too. The key handover uses X25519, which is not post-quantum; its envelope carries a version so it can change.          |
+| 5 Archive            | The log archived outside the browser as sealed increments.                         | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                                        |
 
 ## What you can do
 

@@ -39,6 +39,21 @@ export async function openProject(page, hash) {
 	await opened(page);
 }
 
+/**
+ * Answer the start card, with or without a passkey, and wait for the project.
+ *
+ * @param {Page} page on the start card already
+ * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use', name?: string,
+ *   keep?: boolean, button: 'start-new' | 'start-open' }} choice
+ */
+export async function answerStartCard(page, { who, name, keep, button }) {
+	await page.getByTestId(`start-${who}`).check();
+	if (name != null) await page.getByTestId('start-name').fill(name);
+	if (keep != null) await page.getByTestId(keep ? 'start-keep' : 'start-memory').check();
+	await page.getByTestId(button).click();
+	await opened(page);
+}
+
 /** @param {Page} page */
 async function opened(page) {
 	await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });

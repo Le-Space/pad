@@ -4,10 +4,11 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 3, first part.** A project with several sheets behind a
-> link, two browsers writing on it together, every save a version that can be
-> looked at and restored, and a passkey to write with: every version says whose
-> passkey signed it. Colours in the text, encryption and the archive are still
+> **Status: milestone 3, two parts of three.** A project with several sheets
+> behind a link, two browsers writing on it together, every save a version that
+> can be looked at and restored, and a passkey to write with: every version says
+> whose passkey signed it, and each author's text has their colour. Identity
+> documents that travel with the entries, encryption and the archive are still
 > to come. Every push to `main` is tested, published to Aleph IPFS and linked
 > to <https://pad.le-space.de>.
 
@@ -42,6 +43,9 @@ that a new device does not wait for a project's whole history.
   owner typed, which is not; or "anonymous" without a passkey. The key that
   signs is derived from the passkey and held in memory only, so every session
   asks the passkey again.
+- **A colour** follows Yjs's client IDs back to the entries that wrote under
+  them. A client ID used by more than one author is nobody's, and its text
+  has no colour.
 
 Why these, what the alternatives were and what they cost in bytes and
 milliseconds: [docs/design.md](docs/design.md).

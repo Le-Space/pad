@@ -64,3 +64,18 @@ passkey-step-dialog {
 	--passkey-step-accent: var(--heading);
 	--passkey-step-on-accent: var(--bg);
 }
+
+/*
+	An author's text in their colour (milestone 3): a light tint behind it, a
+	muted one in the dark, so that the text keeps its contrast. The hue comes
+	from the author's DID and is set on each mark.
+*/
+.author-mark {
+	background-color: hsl(var(--author-hue) 85% 88%);
+	border-radius: 2px;
+}
+@media (prefers-color-scheme: dark) {
+	.author-mark {
+		background-color: hsl(var(--author-hue) 40% 24%);
+	}
+}
