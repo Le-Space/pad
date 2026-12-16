@@ -42,10 +42,30 @@ A test that asserts on replication says which of these paths it measured.
 `patches/@orbitdb__core@4.0.4.patch` fixes the heads exchange: without it a
 peer that subscribed before the other started never exchanges heads, and
 nothing tries again once the direct connection to a peer first met over a
-circuit opens. 4.0.4 does not contain the fix. `pnpm-workspace.yaml` also
-makes the relay the tests start use this one OrbitDB; a second copy in the
-tree would be an unpatched one. After pulling
-a change to the patch, reinstall; check with
+circuit opens. 4.0.4 does not contain the fix. The patch is the one
+simple-todo uses (Le-Space/simple-todo#204), taken unchanged; it follows
+`src/sync.js` of orbitdb/orbitdb#1260. What it does:
+
+- every heads exchange is tracked on its own, in both directions, so one that
+  was called off cannot disturb a newer one with the same peer;
+- an unlimited connection to a subscriber starts a new exchange, or one more
+  after the exchange in flight;
+- this side dials at most eight exchanges at once, outside the queue that
+  holds pubsub updates;
+- heads learnt through an exchange are announced on the database's topic,
+  after a random wait of up to a second and only if nobody put them there
+  meanwhile, so a peer in the middle does not keep an entry to itself;
+- `stop()` ends the exchanges in flight and waits for them.
+
+Known limitation, not fixed here: when the direct connection follows a circuit
+late, an entry can arrive up to 30 seconds after it opens, because a join that
+started over the circuit waits for its blocks first
+(Le-Space/simple-todo#203). pad keeps bitswap off circuits, so it has the
+same exposure.
+
+`pnpm-workspace.yaml` also makes the relay the tests start use this one
+OrbitDB; a second copy in the tree would be an unpatched one. After pulling a
+change to the patch, reinstall; check with
 
 ```bash
 grep -c handleConnectionOpen node_modules/@orbitdb/core/src/sync.js
