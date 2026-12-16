@@ -114,6 +114,34 @@ which must print 3.
 - A spec that wipes or adds a device waits until the relay holds the project
   before it does.
 
+## Passkeys
+
+- **The signing key lives in memory, in both storage choices** (decided for
+  milestone 3). `createOrbitDBFor` in `src/lib/p2p/node.js` hands OrbitDB a
+  keystore in memory whenever there is a passkey. What may be kept, and only
+  when the reader chose to keep things: the passkey's public part
+  (`pad.webauthnCredential`) and the identity statement the passkey signed
+  (`webauthn-identity-proof:…`). Both are public. In memory mode the latter is
+  removed right after the identity is made.
+- **Register the provider on every path**, with a passkey or without
+  (`useIdentityProvider`). A browser that does not know the `webauthn` type
+  cannot check a passkey's entries and keeps none of them.
+- **The prompt count is a promise the start card makes** ("asks three times",
+  "once if this browser kept it"), and `e2e/passkey.spec.js` asserts it with
+  `recordCeremonies`. Change one, change both.
+- **The step dialog is off in test builds**, so that the virtual
+  authenticator is not held up by a "Continue". A spec about the dialog sets
+  `window.__padPasskeySteps` in an init script.
+- **A virtual authenticator belongs to one page.** Its PRF secret does not
+  travel when a credential is copied to another context, so "the same passkey
+  on a second device" cannot be tested with two of them; a reload of the same
+  page can.
+- **A passkey belongs to its address.** The relying party is the hostname: a
+  passkey made on `localhost` does not work on `pad.le-space.de`.
+- **The name is a claim.** It is cleaned when written and when read
+  (`cleanName`), shown in quotes, and shown only beside a passkey's DID. A
+  version without a passkey is "anonymous", whatever its entry says.
+
 ## Security rules that are already decided
 
 - Cryptography through WebCrypto first. No direct `@noble/*` import as a new

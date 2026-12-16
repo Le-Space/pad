@@ -15,14 +15,29 @@ import {
 } from './p2p/node.js';
 import { getWebRTCEnabled } from './net/webrtc-settings.js';
 import { openProject } from './project/project.js';
+import { cleanName, isPasskeyIdentity } from './identity/author.js';
 
 /**
  * @param {string} words the project's three words, normalised
- * @param {{ onChange?: () => void }} [options]
+ * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null } | null }} [options]
  */
-export async function openSession(words, { onChange } = {}) {
-	const node = await startNode();
-	const project = await openProject(node.orbitdb, words, { onChange });
+export async function openSession(words, { onChange, passkey = null } = {}) {
+	let node;
+	try {
+		node = await startNode({ passkeyCredential: passkey?.credential ?? null });
+	} catch (error) {
+		// The passkey is asked once the node runs, and may say no. Stop what
+		// started, so that a second try starts clean rather than beside it.
+		await stopNode();
+		throw error;
+	}
+	const identity = node.orbitdb.identity;
+	// Who this browser writes as. A name only with a passkey: without one,
+	// entries say "anonymous", whatever was typed.
+	const me = isPasskeyIdentity(identity)
+		? { did: identity.id, name: cleanName(passkey?.name) }
+		: { did: null, name: null };
+	const project = await openProject(node.orbitdb, words, { onChange, authorName: me.name });
 	const stopWatching = onConnectionsChanged(() => onChange?.());
 	const relays = relayPeerIds();
 
@@ -47,7 +62,7 @@ export async function openSession(words, { onChange } = {}) {
 		await stopNode();
 	}
 
-	const session = { peerId: node.peerId, project, status, close };
+	const session = { peerId: node.peerId, me, project, status, close };
 	installTestHook(session, relays);
 	return session;
 }
@@ -55,10 +70,10 @@ export async function openSession(words, { onChange } = {}) {
 /**
  * What the browser tests read. Present only in a build made for them.
  *
- * @param {{ peerId: string, project: Awaited<ReturnType<typeof openProject>> }} session
+ * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>> }} session
  * @param {Set<string>} relays
  */
-function installTestHook({ peerId, project }, relays) {
+function installTestHook({ peerId, me, project }, relays) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
@@ -78,10 +93,12 @@ function installTestHook({ peerId, project }, relays) {
 		getHeads: () => project.heads(),
 		getSheets: () => project.sheets.list(),
 		getText: (/** @type {string} */ id) => project.sheets.get(id)?.text.toString() ?? null,
+		getMe: () => ({ ...me }),
 		getVersions: (/** @type {string} */ id) =>
 			project
 				.versions(id)
-				.map(({ hash, at, author, restores }) => ({ hash, at, author, restores })),
+				.map(({ hash, at, author, restores, name }) => ({ hash, at, author, restores, name })),
+		getAuthor: (/** @type {string} */ identityHash) => project.author(identityHash),
 		getVersionText: async (/** @type {string} */ id, /** @type {string} */ hash) =>
 			(await project.versionAt(id, hash)).text,
 		settled: () => project.settled()

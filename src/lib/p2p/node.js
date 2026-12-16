@@ -11,7 +11,12 @@ import { createLibp2p } from 'libp2p';
 import { createHeliaLight } from 'helia';
 import { withBitswap } from '@helia/bitswap';
 import { withLibp2p } from '@helia/libp2p';
-import { createOrbitDB } from '@orbitdb/core';
+import { createOrbitDB, useIdentityProvider } from '@orbitdb/core';
+import {
+	OrbitDBWebAuthnIdentityProviderFunction,
+	configureWebAuthn,
+	withoutStaleIdentityCache
+} from '@le-space/orbitdb-identity-provider-webauthn-did';
 import * as dagCbor from '@ipld/dag-cbor';
 import * as dagJson from '@ipld/dag-json';
 import * as json from 'multiformats/codecs/json';
@@ -21,7 +26,9 @@ import { normalizeDiscoveredMultiaddrs } from '../net/multiaddr-utils.js';
 import { getWebRTCEnabled, initializeWebRTCSetting } from '../net/webrtc-settings.js';
 import { createMemoryIdentities } from '../storage/memory-identities.js';
 import { keepLogsWhereTheChoiceSays } from '../storage/keep-logs-in-memory.js';
-import { recall, remember } from '../storage/browser-memory.js';
+import { recall, remember, forgetByPrefix } from '../storage/browser-memory.js';
+import { seedRestoredSigningKey } from '../identity/restored-signing-key.js';
+import { IDENTITY_PROOF_PREFIX } from '../identity/passkey.js';
 import { getPersistentStorageEnabled, PERSISTENT_STORAGE_PATHS } from '../storage/storage-mode.js';
 
 let libp2p = /** @type {any} */ (null);
@@ -106,9 +113,15 @@ function createHeliaWithLibp2p(libp2pNode, stores = {}) {
  * Start the node. Call it only after the start screen was answered: it
  * connects to a relay, which sees this browser's IP address.
  *
+ * With a passkey credential, OrbitDB writes as the passkey's DID, and the
+ * passkey is asked for whatever the identity still needs (see
+ * `identity/passkey.js` for how often). Without one, as a key this browser
+ * makes up.
+ *
+ * @param {{ passkeyCredential?: any }} [options]
  * @returns {Promise<{ libp2p: any, helia: any, orbitdb: any, peerId: string }>}
  */
-export async function startNode() {
+export async function startNode({ passkeyCredential = null } = {}) {
 	if (orbitdb) return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
 
 	// Read the stored WebRTC choice before the transports are decided. Through
@@ -123,9 +136,36 @@ export async function startNode() {
 
 	helia = await createHeliaWithLibp2p(libp2p, await createPersistentStores()).start();
 
-	orbitdb = keepLogsWhereTheChoiceSays(
-		await createOrbitDB({
-			ipfs: helia,
+	orbitdb = keepLogsWhereTheChoiceSays(await createOrbitDBFor(helia, passkeyCredential));
+
+	return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
+}
+
+/**
+ * OrbitDB, writing as a passkey or as this browser.
+ *
+ * @param {any} heliaNode
+ * @param {any} passkeyCredential
+ */
+async function createOrbitDBFor(heliaNode, passkeyCredential) {
+	// Identity proofs in the provider's first format are refused: their
+	// challenge was a bare hash, so one signature the passkey made for anything
+	// else could stand in for an identity of its DID (provider 0.14.0,
+	// GHSA-7j39-c465-x35x). pad never wrote such proofs; this keeps it so.
+	configureWebAuthn({ acceptLegacyProofs: false });
+
+	// On every browser, with a passkey or without: OrbitDB cannot check an
+	// identity whose kind it does not know, and an anonymous reader would keep
+	// none of what a passkey wrote (simple-todo#78).
+	try {
+		useIdentityProvider(OrbitDBWebAuthnIdentityProviderFunction);
+	} catch {
+		// Registered already.
+	}
+
+	if (!passkeyCredential) {
+		return createOrbitDB({
+			ipfs: heliaNode,
 			id: getOrCreateOrbitDBIdentityId(),
 			// Without identities of our own, `createOrbitDB` builds a keystore
 			// under `./orbitdb/keystore`, which browser-level writes to
@@ -133,11 +173,37 @@ export async function startNode() {
 			// would be kept.
 			...(getPersistentStorageEnabled()
 				? { directory: PERSISTENT_STORAGE_PATHS.orbitdb }
-				: { identities: await createMemoryIdentities(helia) })
-		})
-	);
+				: { identities: await createMemoryIdentities(heliaNode) })
+		});
+	}
 
-	return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
+	// The DID is the passkey's own P-256 key. Entries are signed with a key the
+	// provider derives from the passkey's PRF output, so one passkey gives one
+	// signing key on every device. That key lives in a keystore in memory, in
+	// both storage modes: it never reaches the disk (decided for milestone 3),
+	// and a new session asks the passkey for it again.
+	//
+	// Wrapped: OrbitDB's cache of verified identities refuses an earlier
+	// session of the same passkey, whose proof differs (orbitdb/orbitdb#1258).
+	const identities = withoutStaleIdentityCache(await createMemoryIdentities(heliaNode));
+	// A passkey found on the authenticator brought its signing key along; in
+	// the keystore first, it spares the prompt that would derive it again.
+	await seedRestoredSigningKey(identities.keystore, passkeyCredential);
+	const identity = await identities.createIdentity({
+		provider: OrbitDBWebAuthnIdentityProviderFunction({ webauthnCredential: passkeyCredential })
+	});
+	// The provider files the identity signature in localStorage as well as in
+	// memory. It is a public statement, not a key, and keeping it spares a
+	// prompt -- but a reader who chose to keep nothing gets nothing kept.
+	if (!getPersistentStorageEnabled()) forgetByPrefix(IDENTITY_PROOF_PREFIX);
+
+	return createOrbitDB({
+		ipfs: heliaNode,
+		// @ts-expect-error `identities` is a documented option the bundled types omit
+		identities,
+		identity,
+		...(getPersistentStorageEnabled() ? { directory: PERSISTENT_STORAGE_PATHS.orbitdb } : {})
+	});
 }
 
 export async function stopNode() {

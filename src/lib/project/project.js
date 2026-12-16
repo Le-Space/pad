@@ -16,6 +16,7 @@ import { IPFSAccessController } from '@orbitdb/core';
 import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
+import { isPasskeyIdentity } from '../identity/author.js';
 import { createSheets, stateFrom } from './sheets.js';
 
 /**
@@ -42,11 +43,12 @@ const RETRY_MS = 2_000;
  * @param {(error: unknown) => void} [options.onError]
  * @param {number} [options.pauseMs] how long typing has to rest before an entry is written
  * @param {number} [options.atLatestMs] how long typing without a rest may delay an entry
+ * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey
  */
 export async function openProject(
 	orbitdb,
 	words,
-	{ onChange, onError = console.error, pauseMs = 400, atLatestMs = 2_000 } = {}
+	{ onChange, onError = console.error, pauseMs = 400, atLatestMs = 2_000, authorName = null } = {}
 ) {
 	const db = await orbitdb.open(projectDatabaseName(words), {
 		// `events`, not a type of our own: a relay can only hold a database
@@ -96,7 +98,8 @@ export async function openProject(
 			time: Number(entry.clock?.time ?? 0),
 			clockId: String(entry.clock?.id ?? ''),
 			author: String(entry.identity ?? ''),
-			restores: value.restores
+			restores: value.restores,
+			name: value.name
 		});
 		versions.sorted = false;
 		history.set(value.sheet, versions);
@@ -186,7 +189,9 @@ export async function openProject(
 		writes = writes
 			.then(async () => {
 				for (const update of inEntrySizedPieces(waiting.updates)) {
-					await db.add(makeEntry(sheet, update, Date.now(), { restores: waiting.restores }));
+					await db.add(
+						makeEntry(sheet, update, Date.now(), { restores: waiting.restores, name: authorName })
+					);
 				}
 			})
 			.catch((error) => {
@@ -295,6 +300,30 @@ export async function openProject(
 		return id;
 	}
 
+	/** @type {Map<string, Promise<{ did: string | null }>>} */
+	const authors = new Map();
+
+	/**
+	 * Who signed entries under one identity document: a passkey's DID, or
+	 * nobody anyone can name.
+	 *
+	 * Every entry in the log passed OrbitDB's check of its identity, so the
+	 * document is in this browser's storage already; this only reads it.
+	 *
+	 * @param {string} identityHash a version's `author`
+	 * @returns {Promise<{ did: string | null }>}
+	 */
+	function author(identityHash) {
+		let known = authors.get(identityHash);
+		if (!known) {
+			known = Promise.resolve(orbitdb.identities?.getIdentity?.(identityHash))
+				.then((identity) => ({ did: isPasskeyIdentity(identity) ? identity.id : null }))
+				.catch(() => ({ did: null }));
+			authors.set(identityHash, known);
+		}
+		return known;
+	}
+
 	async function close() {
 		if (closed) return;
 		await flush();
@@ -313,6 +342,7 @@ export async function openProject(
 		sheets,
 		addSheet,
 		versions,
+		author,
 		versionAt,
 		restore,
 		flush,

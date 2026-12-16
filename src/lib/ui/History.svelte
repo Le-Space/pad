@@ -16,6 +16,10 @@
 	 */
 	let { project, sheet, changes, onClose } = $props();
 
+	import { untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import Author from './Author.svelte';
+
 	const PAGE = 100;
 	let shown = $state(PAGE);
 
@@ -62,8 +66,27 @@
 
 	/** @param {number | undefined} at */
 	const when = (at) => (at == null ? null : new Date(at).toLocaleString());
-	/** @param {string} author */
-	const short = (author) => author.slice(-6);
+
+	/**
+	 * Whose passkey signed, by identity document. Looked up once each, as the
+	 * versions come on screen; most sheets have a handful of authors.
+	 *
+	 * undefined while asked, null for no passkey.
+	 *
+	 * @type {SvelteMap<string, string | null | undefined>}
+	 */
+	const signers = new SvelteMap();
+	$effect(() => {
+		const authors = versions.slice(0, shown).map((version) => version.author);
+		// Only the versions start a lookup; what the lookups write must not.
+		untrack(() => {
+			for (const author of authors) {
+				if (signers.has(author)) continue;
+				signers.set(author, undefined);
+				void project.author(author).then(({ did }) => signers.set(author, did));
+			}
+		});
+	});
 </script>
 
 <section class="p-4" aria-label="Versions of this sheet" data-testid="history">
@@ -97,7 +120,7 @@
 					>
 						<span class="block">{when(version.at)}</span>
 						<span class="block text-faint">
-							by …{short(version.author)}
+							by <Author did={signers.get(version.author)} name={version.name} />
 							{#if version.restores}
 								<span data-testid="version-restores" data-restores={version.restores}>
 									· says it restores {stated.has(version.restores)

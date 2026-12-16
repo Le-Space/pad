@@ -19,8 +19,28 @@ describe('an entry', () => {
 			sheet: 'k3x9p2mwq1',
 			update,
 			at: 1765700000000,
-			restores: null
+			restores: null,
+			name: null
 		});
+	});
+
+	it('carries the name its author gives, cleaned, and no name field without one', () => {
+		expect(makeEntry('k3x9p2mwq1', update, 1, { name: '  Ana  ' }).name).toBe('Ana');
+		expect(readEntry(makeEntry('k3x9p2mwq1', update, 1, { name: 'Ana' }))?.name).toBe('Ana');
+		expect('name' in makeEntry('k3x9p2mwq1', update, 1, { name: null })).toBe(false);
+		expect('name' in makeEntry('k3x9p2mwq1', update, 1, { name: '   ' })).toBe(false);
+	});
+
+	it.each([
+		['a number', 7, null],
+		['an object', { first: 'Ana' }, null],
+		['white space only', ' \t\n ', null],
+		['a line break', 'Ana\nBob', 'Ana Bob'],
+		['a bidi override', 'Ana\u202Egnp.exe', 'Anagnp.exe'],
+		['a zero-width joiner', 'A\u200Dna', 'Ana'],
+		['far too much', 'x'.repeat(500), 'x'.repeat(64)]
+	])('is read with a name of %s as the cleaned name, or none', (_what, name, expected) => {
+		expect(readEntry({ v: 1, sheet: 'k3x9p2mwq1', update, at: 1, name })?.name).toBe(expected);
 	});
 
 	it('says which version it goes back to, if it is a restore', () => {
@@ -45,7 +65,8 @@ describe('an entry', () => {
 				sheet: 'k3x9p2mwq1',
 				update,
 				at: 1,
-				restores: null
+				restores: null,
+				name: null
 			});
 		}
 	);

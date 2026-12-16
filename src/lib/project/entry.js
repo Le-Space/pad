@@ -13,10 +13,22 @@
  * That is its author's statement and nothing more. The entry is an update
  * like any other, and nothing checks that it leads to that version.
  *
+ * An entry written with a passkey may carry the name its author gave:
+ *
+ *     { …, name: 'Ana' }
+ *
+ * Also a statement and nothing more: what is checked is the identity that
+ * signed the entry, which OrbitDB holds beside the value. A name is cleaned
+ * the same way when it is written and when it is read (`identity/author.js`).
+ * Both fields are optional, so a reader of milestone 1 or 2 reads such an
+ * entry as the update it is.
+ *
  * Anyone may append to an open project, so everything read from the log
  * passes `readEntry` first, and what it refuses is skipped. Refusing is all
  * this can do: the entry stays in the log and is still stored and fetched.
  */
+
+import { cleanName } from '../identity/author.js';
 
 export const ENTRY_VERSION = 1;
 
@@ -76,27 +88,33 @@ export function isEntryHash(value) {
  * @param {string} sheet
  * @param {Uint8Array} update a Yjs update
  * @param {number} [at] when, by this browser's clock
- * @param {{ restores?: string | null }} [says] the version this entry goes back to, if it is a restore
+ * @param {{ restores?: string | null, name?: string | null }} [says] the version this entry goes back to, if it is a restore; the name its author gives
  */
-export function makeEntry(sheet, update, at = Date.now(), { restores } = {}) {
+export function makeEntry(sheet, update, at = Date.now(), { restores, name } = {}) {
 	if (!isSheetId(sheet)) throw new TypeError(`Not a sheet id: ${String(sheet)}`);
 	if (!(update instanceof Uint8Array)) throw new TypeError('An update is bytes.');
 	if (update.byteLength > MAX_UPDATE_BYTES) {
 		throw new RangeError(`An entry carries at most ${MAX_UPDATE_BYTES} bytes.`);
 	}
-	if (restores == null) return { v: ENTRY_VERSION, sheet, update, at };
-	if (!isEntryHash(restores)) throw new TypeError(`Not an entry's hash: ${String(restores)}`);
-	return { v: ENTRY_VERSION, sheet, update, at, restores };
+	/** @type {{ v: number, sheet: string, update: Uint8Array, at: number, restores?: string, name?: string }} */
+	const entry = { v: ENTRY_VERSION, sheet, update, at };
+	if (restores != null) {
+		if (!isEntryHash(restores)) throw new TypeError(`Not an entry's hash: ${String(restores)}`);
+		entry.restores = restores;
+	}
+	const cleaned = cleanName(name);
+	if (cleaned) entry.name = cleaned;
+	return entry;
 }
 
 /**
  * @param {unknown} value what a log entry carries
- * @returns {{ sheet: string, update: Uint8Array, at: number, restores: string | null } | null} null for anything that is not a version 1 entry
+ * @returns {{ sheet: string, update: Uint8Array, at: number, restores: string | null, name: string | null } | null} null for anything that is not a version 1 entry
  */
 export function readEntry(value) {
 	if (value == null || typeof value !== 'object') return null;
 
-	const { v, sheet, update, at, restores } = /** @type {Record<string, unknown>} */ (value);
+	const { v, sheet, update, at, restores, name } = /** @type {Record<string, unknown>} */ (value);
 	if (v !== ENTRY_VERSION) return null;
 	if (!isSheetId(sheet)) return null;
 	if (!(update instanceof Uint8Array)) return null;
@@ -105,5 +123,11 @@ export function readEntry(value) {
 
 	// The update is what counts. A statement about it that makes no sense is
 	// dropped, and the update is still read.
-	return { sheet, update, at, restores: isEntryHash(restores) ? restores : null };
+	return {
+		sheet,
+		update,
+		at,
+		restores: isEntryHash(restores) ? restores : null,
+		name: cleanName(name)
+	};
 }

@@ -44,6 +44,9 @@ importers:
       '@ipld/dag-json':
         specifier: 11.0.0
         version: 11.0.0
+      '@le-space/orbitdb-identity-provider-webauthn-did':
+        specifier: 0.14.1
+        version: 0.14.1(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
       '@libp2p/autonat':
         specifier: 3.0.24
         version: 3.0.24
