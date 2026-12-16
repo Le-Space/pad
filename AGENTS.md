@@ -147,6 +147,15 @@ which must print 3.
   (decided: contested means nobody's). The rule must not depend on the order
   entries arrive in. `colour-ranges.js` reads Yjs's item list (`_start`,
   `right`), which has no public API; its spec notices if that moves.
+- **Identity documents travel beside the entries**
+  (`src/lib/identity/identity-documents.js`, ported from simple-todo's
+  escrow01). OrbitDB fetches a signer's document over bitswap, which does not
+  cross a circuit; gossipsub does. The topic is the project's own
+  (`identityTopic`), never under `/orbitdb/`, which a relay reads as a
+  database to open. A session sends its own document only once it has
+  written, ahead of its first entry and then to every peer that joins; a
+  reader announces nothing. `getIdentity` is wrapped before the project
+  opens, because the first entries already ask for documents.
 - **Yjs moves a document to a new client ID** when it reads text under its
   own. That is what lets a robbed author write on in their colour; it is also
   why a forger, and the test hook `forgeUnder`, set the client ID only after

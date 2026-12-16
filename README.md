@@ -4,12 +4,11 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 3, two parts of three.** A project with several sheets
-> behind a link, two browsers writing on it together, every save a version that
-> can be looked at and restored, and a passkey to write with: every version says
-> whose passkey signed it, and each author's text has their colour. Identity
-> documents that travel with the entries, encryption and the archive are still
-> to come. Every push to `main` is tested, published to Aleph IPFS and linked
+> **Status: milestone 3.** A project with several sheets behind a link, two
+> browsers writing on it together, every save a version that can be looked at
+> and restored, and a passkey to write with: every version says whose passkey
+> signed it, and each author's text has their colour. Encryption and the
+> archive are still to come. Every push to `main` is tested, published to Aleph IPFS and linked
 > to <https://pad.le-space.de>.
 
 Until encryption arrives with milestone 4, **everything written into a project
@@ -46,6 +45,10 @@ that a new device does not wait for a project's whole history.
 - **A colour** follows Yjs's client IDs back to the entries that wrote under
   them. A client ID used by more than one author is nobody's, and its text
   has no colour.
+- **An identity document** travels beside a writer's entries, on a gossipsub
+  topic of the project's own, so that a browser reached only over a relay's
+  circuit can check them; bitswap does not cross a circuit. A browser that only
+  reads sends none.
 
 Why these, what the alternatives were and what they cost in bytes and
 milliseconds: [docs/design.md](docs/design.md).
@@ -88,6 +91,7 @@ commit `dc4ae8d`:
 | `src/lib/identity/passkey.js`              | `apps/passkey01/src/lib/passkey-identity.js` at `fafe154` | its storage key; only the passkey's public part is ever kept          |
 | `src/lib/identity/restored-signing-key.js` | `packages/todo/src/restored-signing-key.js` at `fafe154`  | nothing                                                               |
 | `e2e/support/webauthn.mjs`                 | `packages/e2e-kit/src/webauthn.mjs` at `fafe154`          | one comment                                                           |
+| `src/lib/identity/identity-documents.js`   | `apps/escrow01/src/lib/identity-blocks.js` at `dea5c0a`   | the topic is the project's own; it tells of each document it files    |
 
 ## Built on
 
