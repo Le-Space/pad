@@ -25,16 +25,35 @@ import {
 	withCarriedIdentityDocuments
 } from './identity/identity-documents.js';
 import { makeEntry } from './project/entry.js';
+import { plainCodec } from './project/codec.js';
+import { createKeyRing } from './private/key-ring.js';
+import { makeGrant, newProjectKey, ownAgreementKey } from './private/sealing.js';
+import { PrivateProjectNeedsPrf } from './private/needs-prf.js';
+import * as dagCbor from '@ipld/dag-cbor';
 import * as Y from 'yjs';
 
 /**
- * @param {string} words the project's three words, normalised
- * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null } | null }} [options]
+ * What a session opens: an open project by its words, a private one by its
+ * address, or a new private one.
+ *
+ * @typedef {{ words: string } | { address: string } | { newPrivate: true }} SessionTarget
  */
-export async function openSession(words, { onChange, passkey = null } = {}) {
+
+/** Project keys made in this tab, for the browser tests only. @type {string[]} */
+const keysMadeHere = [];
+
+/**
+ * @param {SessionTarget} target
+ * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null, prfOutput?: Uint8Array | null } | null }} [options]
+ *   the passkey, with its PRF output if the start read it; the session wipes those bytes
+ */
+export async function openSession(target, { onChange, passkey = null } = {}) {
 	let node;
 	try {
-		node = await startNode({ passkeyCredential: passkey?.credential ?? null });
+		node = await startNode({
+			passkeyCredential: passkey?.credential ?? null,
+			...(passkey && passkey.prfOutput !== undefined ? { prfOutput: passkey.prfOutput } : {})
+		});
 	} catch (error) {
 		// The passkey is asked once the node runs, and may say no. Stop what
 		// started, so that a second try starts clean rather than beside it.
@@ -51,15 +70,30 @@ export async function openSession(words, { onChange, passkey = null } = {}) {
 	const me = isPasskeyIdentity(identity)
 		? { did: identity.id, name: cleanName(passkey?.name) }
 		: { did: null, name: null };
+	// The key that opens this member's grants, from the same PRF output as the
+	// signing key. Derived, then the output is wiped; held for this tab only.
+	const agreementKey =
+		me.did && passkey?.prfOutput ? await ownAgreementKey(passkey.prfOutput) : null;
+	passkey?.prfOutput?.fill(0);
+	if ('newPrivate' in target && !agreementKey) {
+		await stopNode();
+		throw new PrivateProjectNeedsPrf();
+	}
+	/** @type {import('./private/key-ring.js').KeyRing | null} */
+	let ring = null;
 	const pubsub = node.libp2p.services.pubsub;
 	/** Set once the project is open; nothing is written before. */
 	let topic = '';
 	// This session's identity document goes out only once it has written: an
 	// entry then names it, and a reader who never writes stays unannounced.
 	let wrote = false;
-	const project = await openProject(node.orbitdb, words, {
+	const project = await openProject(node.orbitdb, projectTarget(target, me.did), {
 		onChange,
 		authorName: me.name,
+		codecFor: (address) =>
+			'words' in target
+				? plainCodec
+				: (ring = createKeyRing({ address, did: me.did, agreementKey })),
 		beforeFirstWrite: () => {
 			wrote = true;
 			// Ahead of the entry, for the peers already here. Order is not
@@ -68,6 +102,9 @@ export async function openSession(words, { onChange, passkey = null } = {}) {
 		}
 	});
 	topic = identityTopic(project.address);
+	if ('newPrivate' in target && ring && agreementKey && me.did) {
+		await grantFirstKey(project, ring, { did: me.did, agreementKey });
+	}
 	/** Identity documents this session heard on the project's topic, by hash. */
 	const heard = new Set();
 	const stopHearing = receiveIdentityBlocks({
@@ -104,18 +141,70 @@ export async function openSession(words, { onChange, passkey = null } = {}) {
 		await stopNode();
 	}
 
-	const session = { peerId: node.peerId, me, project, status, close };
+	/**
+	 * What this browser may do here: everything in an open project; in a
+	 * private one, read and write as a member, or nothing while it holds no key.
+	 *
+	 * @returns {'open' | 'member' | 'locked'}
+	 */
+	function access() {
+		if (!ring) return 'open';
+		return ring.member ? 'member' : 'locked';
+	}
+
+	const session = { peerId: node.peerId, me, project, status, access, close };
 	installTestHook({ ...session, heard, identityHash: identity.hash }, relays);
 	return session;
 }
 
 /**
+ * @param {SessionTarget} target
+ * @param {string | null} did
+ * @returns {import('./project/project.js').ProjectTarget}
+ */
+function projectTarget(target, did) {
+	if ('words' in target) return { words: target.words };
+	if ('address' in target) return { address: target.address };
+	return { owner: /** @type {string} */ (did) };
+}
+
+/**
+ * A new private project's first key: made here, sealed to its owner's own
+ * agreement key as the project's first entry, and its bytes wiped.
+ *
+ * @param {Awaited<ReturnType<typeof openProject>>} project
+ * @param {import('./private/key-ring.js').KeyRing} ring
+ * @param {{ did: string, agreementKey: { publicKey: Uint8Array } }} owner
+ */
+async function grantFirstKey(project, ring, { did, agreementKey }) {
+	const { raw, key } = await newProjectKey();
+	try {
+		const grant = await makeGrant(raw, {
+			address: project.address,
+			epoch: 0,
+			to: did,
+			publicKey: agreementKey.publicKey
+		});
+		if (import.meta.env.VITE_E2E === 'true') keysMadeHere.push(bytesToBase64(raw));
+		ring.add(0, key);
+		await project.appendAsIs(grant);
+	} finally {
+		raw.fill(0);
+	}
+}
+
+/** @param {Uint8Array} bytes */
+function bytesToBase64(bytes) {
+	return btoa(String.fromCharCode(...bytes));
+}
+
+/**
  * What the browser tests read. Present only in a build made for them.
  *
- * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>>, heard: Set<string>, identityHash: string }} session
+ * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>>, heard: Set<string>, identityHash: string, access: () => string }} session
  * @param {Set<string>} relays
  */
-function installTestHook({ peerId, me, project, heard, identityHash }, relays) {
+function installTestHook({ peerId, me, project, heard, identityHash, access }, relays) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
@@ -127,12 +216,24 @@ function installTestHook({ peerId, me, project, heard, identityHash }, relays) {
 		getProject: () => ({
 			words: project.words,
 			address: project.address,
+			isPrivate: project.isPrivate,
 			entries: project.entryCount(),
 			refused: project.refusedCount(),
 			peers: project.peers(),
 			saving: project.isSaving()
 		}),
 		getHeads: () => project.heads(),
+		getAccess: access,
+		getWaiting: () => project.waitingCount(),
+		// Every entry's value as the log holds it, dag-cbor in base64: what a
+		// relay, or anyone with the address, holds of this project.
+		getRawValues: async () =>
+			(await project.rawValues()).map((/** @type {unknown} */ value) =>
+				bytesToBase64(dagCbor.encode(value))
+			),
+		// The project keys this tab made, so a test can look for them where
+		// they must not be.
+		getKeysMadeHere: () => [...keysMadeHere],
 		getSheets: () => project.sheets.list(),
 		getText: (/** @type {string} */ id) => project.sheets.get(id)?.text.toString() ?? null,
 		getMe: () => ({ ...me }),

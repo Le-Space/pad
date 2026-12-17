@@ -12,8 +12,10 @@
  * Nothing reaches a document except through one of these, so the entries an
  * entry points back to always contain what its update was built on.
  */
-import { IPFSAccessController } from '@orbitdb/core';
+import { IPFSAccessController, OrbitDBAccessController, useAccessController } from '@orbitdb/core';
 import * as Y from 'yjs';
+import { HANDLED, WAITING, plainCodec } from './codec.js';
+import { accessControllerKeepingLogsInMemory } from '../storage/keep-logs-in-memory.js';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
 import { isPasskeyIdentity } from '../identity/author.js';
@@ -33,12 +35,84 @@ export function projectDatabaseName(words) {
 	return `pad-v1-${words}`;
 }
 
+/** What a private project's database name starts with; the rest is random. */
+export const PRIVATE_NAME_PREFIX = 'pad-private-v1-';
+
+/** A new private project's database name: nobody guesses it, and nobody needs to. */
+function privateDatabaseName() {
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	return PRIVATE_NAME_PREFIX + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * OrbitDB's own access controller, with its write set's database following
+ * the storage choice. Registered under OrbitDB's type, because a database
+ * opened by its address builds its controller from the registry by type, not
+ * from what the caller passes (`orbitdb.js`, `open`).
+ *
+ * @param {{ write?: string[] }} [options]
+ */
+const PrivateAccessController = (options) =>
+	accessControllerKeepingLogsInMemory(OrbitDBAccessController(options));
+PrivateAccessController.type = 'orbitdb';
+let privateControllerRegistered = false;
+
+/**
+ * What a project is opened from: its three words (open), or a private
+ * project's address, or a new private project and the DID it belongs to.
+ *
+ * @typedef {{ words: string } | { address: string } | { owner: string }} ProjectTarget
+ */
+
+/**
+ * @param {any} orbitdb
+ * @param {ProjectTarget} target
+ */
+async function openDatabase(orbitdb, target) {
+	if ('words' in target) {
+		return orbitdb.open(projectDatabaseName(target.words), {
+			// `events`, not a type of our own: a relay can only hold a database
+			// whose type it knows, and `documents` drops the encryption option.
+			type: 'events',
+			create: true,
+			sync: true,
+			// An open project: whoever has the words reads and writes.
+			AccessController: IPFSAccessController({ write: ['*'] })
+		});
+	}
+	if (!privateControllerRegistered) {
+		useAccessController(PrivateAccessController);
+		privateControllerRegistered = true;
+	}
+	if ('owner' in target) {
+		// Only its owner writes, for now (milestone 4, step 1). A controller
+		// whose write set can grow, because members are what comes next.
+		return orbitdb.open(privateDatabaseName(), {
+			type: 'events',
+			create: true,
+			sync: true,
+			AccessController: PrivateAccessController({ write: [target.owner] })
+		});
+	}
+	const db = await orbitdb.open(`/orbitdb/${target.address}`, { sync: true });
+	if (
+		db.type !== 'events' ||
+		!String(db.name).startsWith(PRIVATE_NAME_PREFIX) ||
+		db.access?.type !== 'orbitdb'
+	) {
+		await db.close();
+		throw new Error('This link does not lead to a pad project.');
+	}
+	return db;
+}
+
 /** How long to wait before trying again to write what could not be written. */
 const RETRY_MS = 2_000;
 
 /**
  * @param {any} orbitdb
- * @param {string} words the project's three words, normalised
+ * @param {ProjectTarget} target the project's three words, normalised; or a
+ *   private project's address (`zdpu…`); or the owner of a new private project
  * @param {object} [options]
  * @param {() => void} [options.onChange] a sheet, the list of sheets or the peers changed
  * @param {(error: unknown) => void} [options.onError]
@@ -46,28 +120,27 @@ const RETRY_MS = 2_000;
  * @param {number} [options.atLatestMs] how long typing without a rest may delay an entry
  * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey
  * @param {() => unknown} [options.beforeFirstWrite] awaited once, before this browser's first entry
+ * @param {(address: string) => import('./codec.js').Codec} [options.codecFor] how entries are
+ *   written and read, once the address is known; as they are, by default
  */
 export async function openProject(
 	orbitdb,
-	words,
+	target,
 	{
 		onChange,
 		onError = console.error,
 		pauseMs = 400,
 		atLatestMs = 2_000,
 		authorName = null,
-		beforeFirstWrite
+		beforeFirstWrite,
+		codecFor = () => plainCodec
 	} = {}
 ) {
-	const db = await orbitdb.open(projectDatabaseName(words), {
-		// `events`, not a type of our own: a relay can only hold a database
-		// whose type it knows, and `documents` drops the encryption option.
-		type: 'events',
-		create: true,
-		sync: true,
-		// Open to all, until milestone 4. Whoever has the words reads and writes.
-		AccessController: IPFSAccessController({ write: ['*'] })
-	});
+	const db = await openDatabase(orbitdb, target);
+	const address = db.address?.toString?.() ?? String(db.address);
+	const codec = codecFor(address);
+	/** Sealed entries whose key has not arrived. Read when one does. */
+	const waitingForKey = new Map();
 
 	let closed = false;
 
@@ -107,8 +180,15 @@ export async function openProject(
 	const resolved = new Map();
 
 	/** @param {any} entry */
-	function fold(entry) {
-		const value = readEntry(entry?.payload?.value);
+	async function fold(entry) {
+		const decoded = await codec.decode(entry?.payload?.value);
+		if (decoded === HANDLED) return;
+		if (decoded === WAITING) {
+			waitingForKey.set(entry.hash, entry);
+			return;
+		}
+		waitingForKey.delete(entry.hash);
+		const value = readEntry(decoded);
 		if (!value || !sheets.apply(value)) {
 			refused += 1;
 			return;
@@ -147,7 +227,7 @@ export async function openProject(
 			const entry = stack.pop();
 			if (!entry || applied.has(entry.hash)) continue;
 			applied.add(entry.hash);
-			fold(entry);
+			await fold(entry);
 			for (const hash of entry.next ?? []) {
 				if (applied.has(hash)) continue;
 				const before = await db.log.get(hash);
@@ -165,6 +245,15 @@ export async function openProject(
 
 	/** @param {any} entry */
 	const onUpdate = (entry) => void read(() => foldFrom(entry));
+	// A key arrived: what was sealed with it is read now, in any order --
+	// Yjs takes updates in any order, and the versions are sorted when asked.
+	const stopWaiting = codec.onKey(
+		() =>
+			void read(async () => {
+				for (const entry of Array.from(waitingForKey.values())) await fold(entry);
+				onChange?.();
+			})
+	);
 	const onPeers = () => onChange?.();
 	db.events.on('update', onUpdate);
 	db.events.on('join', onPeers);
@@ -175,7 +264,7 @@ export async function openProject(
 		for await (const entry of db.log.iterator()) {
 			if (applied.has(entry.hash)) continue;
 			applied.add(entry.hash);
-			fold(entry);
+			await fold(entry);
 		}
 	});
 
@@ -225,7 +314,9 @@ export async function openProject(
 				await firstWrite;
 				for (const update of inEntrySizedPieces(waiting.updates)) {
 					await db.add(
-						makeEntry(sheet, update, Date.now(), { restores: waiting.restores, name: authorName })
+						await codec.encode(
+							makeEntry(sheet, update, Date.now(), { restores: waiting.restores, name: authorName })
+						)
 					);
 				}
 			})
@@ -294,7 +385,8 @@ export async function openProject(
 		const updates = [];
 		// Oldest first, so that each update finds what it was built on.
 		for (const entry of entries.reverse()) {
-			const value = readEntry(entry?.payload?.value);
+			// A grant or a sealed entry this browser cannot open is no update.
+			const value = readEntry(await codec.decode(entry?.payload?.value));
 			if (value?.sheet === sheet) updates.push(value.update);
 		}
 		return { ...stateFrom(updates), missing: missing.length };
@@ -392,8 +484,9 @@ export async function openProject(
 	}
 
 	/**
-	 * Append a value to the log as it is, unchecked. For the browser tests,
-	 * which write what a forger would; anyone can do the same from a console.
+	 * Append a value to the log as it is, unchecked and unsealed: a grant,
+	 * which carries its own envelope; and for the browser tests, what a forger
+	 * would write, which anyone can do from a console.
 	 *
 	 * @param {unknown} value
 	 * @returns {Promise<string>} the entry's hash
@@ -406,6 +499,7 @@ export async function openProject(
 		if (closed) return;
 		await flush();
 		closed = true;
+		stopWaiting();
 		db.events.off('update', onUpdate);
 		db.events.off('join', onPeers);
 		db.events.off('leave', onPeers);
@@ -414,9 +508,14 @@ export async function openProject(
 	}
 
 	return {
-		words,
+		/** The three words of an open project; null for a private one. */
+		words: 'words' in target ? target.words : null,
 		/** @type {string} */
-		address: db.address?.toString?.() ?? String(db.address),
+		address,
+		/** Whether its entries are sealed. */
+		isPrivate: !('words' in target),
+		/** How many entries wait for a key this browser does not hold. */
+		waitingCount: () => waitingForKey.size,
 		sheets,
 		addSheet,
 		versions,
@@ -437,6 +536,9 @@ export async function openProject(
 		refusedCount: () => refused,
 		/** The peers this project's log is exchanged with, the relay among them. */
 		peers: () => Array.from(db.peers ?? [], String),
+		/** Every entry's value as the log holds it, sealed or not. For the browser tests. */
+		rawValues: async () =>
+			(await db.log.values()).map((/** @type {any} */ entry) => entry.payload?.value),
 		/** The hashes of the log's newest entries. */
 		heads: async () => (await db.log.heads()).map((/** @type {any} */ head) => head.hash)
 	};

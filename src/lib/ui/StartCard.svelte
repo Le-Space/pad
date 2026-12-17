@@ -14,6 +14,7 @@
 	 *   keep: boolean,
 	 *   who: 'none' | 'create' | 'use',
 	 *   name: string,
+	 *   kind: 'open' | 'private',
 	 *   busy: boolean,
 	 *   error: string,
 	 *   onStart: (choice: { keep: boolean, fresh: boolean }) => void
@@ -24,12 +25,20 @@
 		keep = $bindable(false),
 		who = $bindable('none'),
 		name = $bindable(''),
+		kind = $bindable('open'),
 		busy,
 		error,
 		onStart
 	} = $props();
 
 	const THREAT_MODEL = 'https://github.com/Le-Space/pad/blob/main/docs/threat-model.md';
+
+	// A private project needs a passkey: without one, the choice goes back.
+	$effect(() => {
+		if (who === 'none' && kind === 'private') kind = 'open';
+	});
+	/** Whether what this card talks about is a private project. */
+	const aboutPrivate = $derived(link.address != null || (!link.words && kind === 'private'));
 </script>
 
 <section
@@ -44,6 +53,14 @@
 			This link opens the project
 			<strong class="font-mono" data-testid="start-words">{link.words}</strong>.
 		</p>
+	{:else if link.address}
+		<p class="mt-5 text-heading" data-testid="start-private-link">
+			This link opens a private project. Only its members can read it, with their passkey.
+		</p>
+	{:else if link.refused != null && link.reason === 'address'}
+		<p class="mt-5 text-alert" role="alert" data-testid="start-refused">
+			This link names no project: “{link.refused}” is not a project's address.
+		</p>
 	{:else if link.refused != null}
 		<p class="mt-5 text-alert" role="alert" data-testid="start-refused">
 			“{link.refused}” is not the name of a project. A name is three words from pad's list, like
@@ -56,11 +73,20 @@
 	{/if}
 
 	<div class="mt-5 rounded-lg border border-border bg-surface-2 p-4 text-sm" data-testid="notice">
-		<p class="font-semibold text-heading">Everything in a project is public.</p>
-		<p class="mt-1">
-			Anyone who has the link, or guesses the three words, can read every sheet with its whole
-			history, and can change it. Nothing is encrypted yet, and nothing can be taken back.
-		</p>
+		{#if aboutPrivate}
+			<p class="font-semibold text-heading">A private project is sealed.</p>
+			<p class="mt-1">
+				Every sheet and every version is encrypted before it leaves this browser. Its members read
+				and write; the relay and anyone else with the link get ciphertext. Visible to them: that the
+				project exists, who writes in it, when and how much.
+			</p>
+		{:else}
+			<p class="font-semibold text-heading">Everything in an open project is public.</p>
+			<p class="mt-1">
+				Anyone who has the link, or guesses the three words, can read every sheet with its whole
+				history, and can change it. Nothing in it is encrypted, and nothing can be taken back.
+			</p>
+		{/if}
 		<p class="mt-2">
 			Your browser connects to a relay and to other browsers that use it, in this project or not.
 			They see your IP address.
@@ -135,6 +161,40 @@
 	</fieldset>
 
 	<fieldset class="mt-5 text-sm">
+		<legend class="font-semibold text-heading">A new project</legend>
+		<label class="mt-2 flex items-start gap-2">
+			<input
+				type="radio"
+				name="kind"
+				class="mt-1"
+				checked={kind === 'open'}
+				onchange={() => (kind = 'open')}
+				data-testid="start-kind-open"
+			/>
+			<span
+				><span class="text-heading">Open.</span> Named by three words; whoever has them reads and writes.</span
+			>
+		</label>
+		<label class="mt-2 flex items-start gap-2">
+			<input
+				type="radio"
+				name="kind"
+				class="mt-1"
+				checked={kind === 'private'}
+				disabled={who === 'none'}
+				onchange={() => (kind = 'private')}
+				data-testid="start-kind-private"
+			/>
+			<span
+				><span class="text-heading">Private.</span> Sealed, for you alone for now.
+				{who === 'none'
+					? 'Needs a passkey that can give a key (PRF); not every passkey manager can.'
+					: 'Your passkey has to be able to give a key (PRF); not every passkey manager can.'}</span
+			>
+		</label>
+	</fieldset>
+
+	<fieldset class="mt-5 text-sm">
 		<legend class="font-semibold text-heading">On this device</legend>
 		<label class="mt-2 flex items-start gap-2">
 			<input
@@ -160,8 +220,8 @@
 				data-testid="start-keep"
 			/>
 			<span
-				><span class="text-heading">Keep the project.</span> Stored in this browser, unencrypted, for
-				whoever uses this browser profile.</span
+				><span class="text-heading">Keep the project.</span> Stored in this browser, for whoever uses
+				this browser profile: an open project as it is, a private one sealed.</span
 			>
 		</label>
 	</fieldset>
@@ -171,7 +231,7 @@
 	{/if}
 
 	<div class="mt-6 flex flex-wrap gap-3">
-		{#if link.words}
+		{#if link.words || link.address}
 			<button
 				class="rounded-lg bg-heading px-4 py-2 font-semibold text-bg disabled:opacity-60"
 				disabled={busy}
@@ -182,14 +242,14 @@
 			</button>
 		{/if}
 		<button
-			class={link.words
+			class={link.words || link.address
 				? 'rounded-lg border border-border px-4 py-2 text-heading disabled:opacity-60'
 				: 'rounded-lg bg-heading px-4 py-2 font-semibold text-bg disabled:opacity-60'}
 			disabled={busy}
 			onclick={() => onStart({ keep, fresh: true })}
 			data-testid="start-new"
 		>
-			{busy && !link.words ? 'Connecting…' : 'Start a new project'}
+			{busy && !link.words && !link.address ? 'Connecting…' : 'Start a new project'}
 		</button>
 	</div>
 </section>

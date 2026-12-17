@@ -31,6 +31,10 @@ import {
 	storeWebAuthnCredential,
 	PasskeyStepCancelled
 } from '@le-space/orbitdb-identity-provider-webauthn-did';
+import {
+	PrfUnavailableError,
+	readPrfOutput
+} from '@le-space/orbitdb-identity-provider-webauthn-did/vault';
 import { getPersistentStorageEnabled } from '../storage/storage-mode.js';
 import { withRestoredSigningKey } from './restored-signing-key.js';
 
@@ -64,7 +68,8 @@ function rememberCredential(credential) {
 }
 
 /**
- * A new passkey, for this address.
+ * A new passkey, for this address. Its PRF output is read next
+ * (`prfOutputOf`), as the second of its three prompts.
  *
  * @param {{ name: string | null }} options the name the authenticator shows in its list
  * @returns {Promise<any>} the credential, for the identity provider
@@ -103,6 +108,9 @@ export async function findPasskeyCredential() {
 	}
 
 	const credential = credentialFromRestored(restored);
+	if (restored.prfOutput instanceof Uint8Array) {
+		restoredPrfOutputs.set(credential, restored.prfOutput);
+	}
 	rememberCredential(credential);
 	return credential;
 }
@@ -138,6 +146,46 @@ function credentialFromRestored(restored) {
 		},
 		restored.signingKey
 	);
+}
+
+/**
+ * PRF outputs a restore already read, by credential, until the start takes
+ * them. Never written anywhere, and gone with the credential object.
+ *
+ * @type {WeakMap<object, Uint8Array>}
+ */
+const restoredPrfOutputs = new WeakMap();
+
+/**
+ * The passkey's PRF output, read once per start: the signing key and a
+ * private project's agreement key both come from it, so nothing that derives
+ * from it is ever stored, and no second prompt asks for it.
+ *
+ * One prompt, the one the provider would otherwise have made for the signing
+ * key: the counts in `promptsFor` stay what they were. None after a restore,
+ * which read it in its first prompt.
+ *
+ * Whoever holds the bytes holds every key of this passkey: the caller derives
+ * what it needs and wipes them.
+ *
+ * @param {any} credential
+ * @returns {Promise<Uint8Array | null>} null for a passkey without PRF
+ */
+export async function prfOutputOf(credential) {
+	const restored = restoredPrfOutputs.get(credential);
+	if (restored) {
+		restoredPrfOutputs.delete(credential);
+		return restored;
+	}
+	// Only a plain false counts: a credential that says nothing is asked.
+	if (credential?.extensionSupport?.prf === false) return null;
+	try {
+		return await readPrfOutput(credential);
+	} catch (error) {
+		// A refused or stopped prompt is no answer about PRF: it stops the start.
+		if (error instanceof PrfUnavailableError) return null;
+		throw error;
+	}
 }
 
 /** True when this browser kept a passkey's public part. */

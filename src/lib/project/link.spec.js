@@ -5,6 +5,7 @@ describe('a link to a project', () => {
 	it('reads the three words and the sheet', () => {
 		expect(parseLink('#pad=coral-valle-mar&sheet=k3x9p2mwq1')).toEqual({
 			words: 'coral-valle-mar',
+			address: null,
 			sheet: 'k3x9p2mwq1',
 			refused: null,
 			reason: null
@@ -23,7 +24,13 @@ describe('a link to a project', () => {
 	});
 
 	it('has nothing to say about an empty fragment', () => {
-		expect(parseLink('')).toEqual({ words: null, sheet: null, refused: null, reason: null });
+		expect(parseLink('')).toEqual({
+			words: null,
+			address: null,
+			sheet: null,
+			refused: null,
+			reason: null
+		});
 		expect(parseLink(undefined).words).toBeNull();
 	});
 
@@ -62,5 +69,25 @@ describe('a link to a project', () => {
 				{ origin: 'https://pad.example', pathname: '/' }
 			)
 		).toBe('https://pad.example/#pad=coral-valle-mar&sheet=k3x9p2mwq1');
+	});
+
+	it('opens a private project by its address, and refuses anything that is none', () => {
+		const id = 'zdpuAoFkC5QhuWmNNnszhYpYYq3rWmcEcjqn9ZR9HjAYuUXoU';
+		expect(parseLink(`#db=${id}&sheet=k3x9p2mwq1`)).toEqual({
+			words: null,
+			address: id,
+			sheet: 'k3x9p2mwq1',
+			refused: null,
+			reason: null
+		});
+		expect(parseLink('#db=not-an-address')).toMatchObject({
+			address: null,
+			refused: 'not-an-address',
+			reason: 'address'
+		});
+		expect(buildHash({ words: null, address: `/orbitdb/${id}`, sheet: 'k3x9p2mwq1' })).toBe(
+			`#db=${id}&sheet=k3x9p2mwq1`
+		);
+		expect(buildHash({ words: null, address: id })).toBe(`#db=${id}`);
 	});
 });

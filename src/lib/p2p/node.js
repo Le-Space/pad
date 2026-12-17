@@ -118,10 +118,13 @@ function createHeliaWithLibp2p(libp2pNode, stores = {}) {
  * `identity/passkey.js` for how often). Without one, as a key this browser
  * makes up.
  *
- * @param {{ passkeyCredential?: any }} [options]
+ * @param {{ passkeyCredential?: any, prfOutput?: Uint8Array | null }} [options] the
+ *   passkey's credential; and its PRF output when the start read it already
+ *   (`identity/passkey.js`, `prfOutputOf`): null for a passkey without PRF,
+ *   left out to let the provider ask
  * @returns {Promise<{ libp2p: any, helia: any, orbitdb: any, peerId: string }>}
  */
-export async function startNode({ passkeyCredential = null } = {}) {
+export async function startNode({ passkeyCredential = null, prfOutput } = {}) {
 	if (orbitdb) return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
 
 	// Read the stored WebRTC choice before the transports are decided. Through
@@ -136,7 +139,7 @@ export async function startNode({ passkeyCredential = null } = {}) {
 
 	helia = await createHeliaWithLibp2p(libp2p, await createPersistentStores()).start();
 
-	orbitdb = keepLogsWhereTheChoiceSays(await createOrbitDBFor(helia, passkeyCredential));
+	orbitdb = keepLogsWhereTheChoiceSays(await createOrbitDBFor(helia, passkeyCredential, prfOutput));
 
 	return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
 }
@@ -146,8 +149,9 @@ export async function startNode({ passkeyCredential = null } = {}) {
  *
  * @param {any} heliaNode
  * @param {any} passkeyCredential
+ * @param {Uint8Array | null | undefined} prfOutput
  */
-async function createOrbitDBFor(heliaNode, passkeyCredential) {
+async function createOrbitDBFor(heliaNode, passkeyCredential, prfOutput) {
 	// Identity proofs in the provider's first format are refused: their
 	// challenge was a bare hash, so one signature the passkey made for anything
 	// else could stand in for an identity of its DID (provider 0.14.0,
@@ -190,7 +194,15 @@ async function createOrbitDBFor(heliaNode, passkeyCredential) {
 	// the keystore first, it spares the prompt that would derive it again.
 	await seedRestoredSigningKey(identities.keystore, passkeyCredential);
 	const identity = await identities.createIdentity({
-		provider: OrbitDBWebAuthnIdentityProviderFunction({ webauthnCredential: passkeyCredential })
+		provider: OrbitDBWebAuthnIdentityProviderFunction({
+			webauthnCredential: passkeyCredential,
+			// Read once at the start, for the signing key and the agreement key
+			// of private projects alike: the provider derives from it and does
+			// not ask again. A copy, since the session wipes its own. Null means
+			// the passkey has no PRF, so the provider does not ask in vain.
+			...(prfOutput ? { prfOutput: Uint8Array.from(prfOutput) } : {}),
+			...(prfOutput === null ? { deriveSigningKeyFromPrf: false } : {})
+		})
 	});
 	// The provider files the identity signature in localStorage as well as in
 	// memory. It is a public statement, not a key, and keeping it spares a

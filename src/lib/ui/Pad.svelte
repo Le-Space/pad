@@ -31,6 +31,13 @@
 		void changes;
 		return session.status();
 	});
+	/** Open, a private project's member, or locked out of one. */
+	const access = $derived.by(() => {
+		void changes;
+		return session.access();
+	});
+	/** What a link to this project names besides the sheet. */
+	const target = { words: project.words, address: project.address };
 
 	/** @type {string | null} */
 	let chosen = $state(null);
@@ -77,7 +84,7 @@
 	// The address names the sheet on screen, so that copying it from the
 	// address bar gives the same link as the button.
 	$effect(() => {
-		const hash = buildHash({ words: project.words, sheet: activeId });
+		const hash = buildHash({ ...target, sheet: activeId });
 		if (location.hash !== hash) history.replaceState(history.state, '', hash);
 	});
 
@@ -85,7 +92,10 @@
 		const link = parseLink(location.hash);
 		// Another project is another log: start over rather than swap it under
 		// an open editor.
-		if (link.words !== project.words) location.reload();
+		const same = project.words
+			? link.words === project.words
+			: link.address != null && project.address.endsWith(`/${link.address}`);
+		if (!same) location.reload();
 		else if (link.sheet && project.sheets.get(link.sheet)) choose(link.sheet);
 	}
 
@@ -114,7 +124,7 @@
 
 	let copied = $state(false);
 	async function copyLink() {
-		await navigator.clipboard.writeText(buildLink({ words: project.words, sheet: activeId }));
+		await navigator.clipboard.writeText(buildLink({ ...target, sheet: activeId }));
 		copied = true;
 		setTimeout(() => (copied = false), 2_000);
 	}
@@ -131,11 +141,19 @@
 <div class="mx-auto max-w-4xl px-4 pb-10">
 	<header class="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
 		<span class="text-xl font-semibold text-heading">pad</span>
-		<span
-			class="rounded-md border border-border bg-surface px-2 py-1 font-mono text-sm text-heading"
-			title="The name of this project. Anyone who has it can read and write."
-			data-testid="project-words">{project.words}</span
-		>
+		{#if project.words}
+			<span
+				class="rounded-md border border-border bg-surface px-2 py-1 font-mono text-sm text-heading"
+				title="The name of this project. Anyone who has it can read and write."
+				data-testid="project-words">{project.words}</span
+			>
+		{:else}
+			<span
+				class="rounded-md border border-border bg-surface px-2 py-1 text-sm text-heading"
+				title="Everything in it is sealed. Only its members read it; anyone else with the link gets ciphertext."
+				data-testid="project-private">Private project</span
+			>
+		{/if}
 		<button
 			class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
 			onclick={copyLink}
@@ -163,104 +181,116 @@
 		</p>
 	</header>
 
-	<nav class="flex flex-wrap items-center gap-2" aria-label="Sheets">
-		{#each sheets as sheet (sheet.id)}
-			{#if renaming === sheet.id}
-				<input
-					class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
-					bind:this={titleInput}
-					bind:value={draft}
-					maxlength="80"
-					aria-label="Title of this sheet"
-					onblur={finishRenaming}
-					onkeydown={(event) => {
-						if (event.key === 'Enter') finishRenaming();
-						if (event.key === 'Escape') renaming = null;
-					}}
-					data-testid="sheet-title-input"
-				/>
-			{:else}
-				<button
-					class={sheet.id === activeId
-						? 'rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading'
-						: 'rounded-md border border-border px-3 py-1 text-sm text-text'}
-					aria-current={sheet.id === activeId ? 'page' : undefined}
-					onclick={() => choose(sheet.id)}
-					ondblclick={() => startRenaming(sheet)}
-					data-testid="sheet-tab"
-					data-sheet={sheet.id}
-				>
-					{sheet.title || 'Untitled'}
-				</button>
-			{/if}
-		{/each}
-		<button
-			class="rounded-md border border-dashed border-border px-3 py-1 text-sm text-heading"
-			onclick={addSheet}
-			data-testid="add-sheet"
-		>
-			+ Sheet
-		</button>
-		{#if active && renaming !== active.id}
+	{#if access === 'locked'}
+		<main class="mt-3 rounded-xl border border-border bg-surface p-6" data-testid="locked">
+			<p class="text-heading">This project is private, and this browser holds no key for it.</p>
+			<p class="mt-1 text-sm">
+				Everything in it is sealed: only its members read and write. What reaches this browser stays
+				ciphertext. {session.me.did
+					? 'If this passkey was made a member, its key opens here.'
+					: 'A member opens it with their passkey.'}
+			</p>
+		</main>
+	{:else}
+		<nav class="flex flex-wrap items-center gap-2" aria-label="Sheets">
+			{#each sheets as sheet (sheet.id)}
+				{#if renaming === sheet.id}
+					<input
+						class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
+						bind:this={titleInput}
+						bind:value={draft}
+						maxlength="80"
+						aria-label="Title of this sheet"
+						onblur={finishRenaming}
+						onkeydown={(event) => {
+							if (event.key === 'Enter') finishRenaming();
+							if (event.key === 'Escape') renaming = null;
+						}}
+						data-testid="sheet-title-input"
+					/>
+				{:else}
+					<button
+						class={sheet.id === activeId
+							? 'rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading'
+							: 'rounded-md border border-border px-3 py-1 text-sm text-text'}
+						aria-current={sheet.id === activeId ? 'page' : undefined}
+						onclick={() => choose(sheet.id)}
+						ondblclick={() => startRenaming(sheet)}
+						data-testid="sheet-tab"
+						data-sheet={sheet.id}
+					>
+						{sheet.title || 'Untitled'}
+					</button>
+				{/if}
+			{/each}
 			<button
-				class="px-2 py-1 text-sm text-link underline"
-				onclick={() => startRenaming({ id: active.id, title: project.sheets.titleOf(active.id) })}
-				data-testid="rename-sheet"
+				class="rounded-md border border-dashed border-border px-3 py-1 text-sm text-heading"
+				onclick={addSheet}
+				data-testid="add-sheet"
 			>
-				Rename
+				+ Sheet
 			</button>
-			<button
-				class="px-2 py-1 text-sm text-link underline"
-				aria-pressed={inHistory}
-				onclick={() => (inHistory = !inHistory)}
-				data-testid="history-open"
-			>
-				Versions
-			</button>
-			{#if !inHistory}
+			{#if active && renaming !== active.id}
 				<button
 					class="px-2 py-1 text-sm text-link underline"
-					aria-pressed={showColours}
-					title="Each author's text in their colour. Only text written with a passkey has one."
-					onclick={toggleColours}
-					data-testid="colours-toggle"
+					onclick={() => startRenaming({ id: active.id, title: project.sheets.titleOf(active.id) })}
+					data-testid="rename-sheet"
 				>
-					{showColours ? 'Colours on' : 'Colours off'}
+					Rename
 				</button>
+				<button
+					class="px-2 py-1 text-sm text-link underline"
+					aria-pressed={inHistory}
+					onclick={() => (inHistory = !inHistory)}
+					data-testid="history-open"
+				>
+					Versions
+				</button>
+				{#if !inHistory}
+					<button
+						class="px-2 py-1 text-sm text-link underline"
+						aria-pressed={showColours}
+						title="Each author's text in their colour. Only text written with a passkey has one."
+						onclick={toggleColours}
+						data-testid="colours-toggle"
+					>
+						{showColours ? 'Colours on' : 'Colours off'}
+					</button>
+				{/if}
 			{/if}
-		{/if}
-	</nav>
+		</nav>
 
-	<main class="mt-3 rounded-xl border border-border bg-surface">
-		{#if active && inHistory}
-			{#key active.id}
-				<History {project} sheet={active.id} {changes} onClose={() => (inHistory = false)} />
-			{/key}
-		{:else if active}
-			{#key active.id}
-				<Editor
-					text={active.text}
-					{onRefused}
-					colours={coloursOfActive}
-					names={() => (active ? project.namesOn(active.id) : new Map())}
-					{showColours}
-					{changes}
-				/>
-			{/key}
-		{:else}
-			<div class="p-6" data-testid="no-sheets">
-				<p class="text-heading">Nothing has arrived for this project yet.</p>
-				<p class="mt-1 text-sm">
-					If others have written here, their sheets appear as soon as this browser reaches them or
-					the relay. If the project is new, add the first sheet.
-				</p>
-			</div>
-		{/if}
-	</main>
+		<main class="mt-3 rounded-xl border border-border bg-surface">
+			{#if active && inHistory}
+				{#key active.id}
+					<History {project} sheet={active.id} {changes} onClose={() => (inHistory = false)} />
+				{/key}
+			{:else if active}
+				{#key active.id}
+					<Editor
+						text={active.text}
+						{onRefused}
+						colours={coloursOfActive}
+						names={() => (active ? project.namesOn(active.id) : new Map())}
+						{showColours}
+						{changes}
+					/>
+				{/key}
+			{:else}
+				<div class="p-6" data-testid="no-sheets">
+					<p class="text-heading">Nothing has arrived for this project yet.</p>
+					<p class="mt-1 text-sm">
+						If others have written here, their sheets appear as soon as this browser reaches them or
+						the relay. If the project is new, add the first sheet.
+					</p>
+				</div>
+			{/if}
+		</main>
 
-	{#if refused}
-		<p class="mt-2 text-sm text-alert" role="alert" data-testid="too-much">
-			That was too much at once and was not added. Paste it in smaller parts.
-		</p>
+		{#if refused}
+			<p class="mt-2 text-sm text-alert" role="alert" data-testid="too-much">
+				That was too much at once and was not added. Paste it in smaller parts.
+			</p>
+		{/if}
 	{/if}
 </div>

@@ -44,11 +44,13 @@ export async function openProject(page, hash) {
  *
  * @param {Page} page on the start card already
  * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use', name?: string,
- *   keep?: boolean, button: 'start-new' | 'start-open' }} choice
+ *   keep?: boolean, kind?: 'open' | 'private', button: 'start-new' | 'start-open' }} choice
  */
-export async function answerStartCard(page, { who, name, keep, button }) {
+export async function answerStartCard(page, { who, name, keep, kind, button }) {
 	await page.getByTestId(`start-${who}`).check();
 	if (name != null) await page.getByTestId('start-name').fill(name);
+	// After the passkey: without one, a private project cannot be chosen.
+	if (kind != null) await page.getByTestId(`start-kind-${kind}`).check();
 	if (keep != null) await page.getByTestId(keep ? 'start-keep' : 'start-memory').check();
 	await page.getByTestId(button).click();
 	await opened(page);
@@ -56,7 +58,9 @@ export async function answerStartCard(page, { who, name, keep, button }) {
 
 /** @param {Page} page */
 async function opened(page) {
-	await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
+	await expect(
+		page.getByTestId('project-words').or(page.getByTestId('project-private'))
+	).toBeVisible({ timeout: 60_000 });
 	await page.waitForFunction(() => /** @type {any} */ (window).__padE2E != null);
 }
 

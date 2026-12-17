@@ -12,8 +12,10 @@
  * A platform-style authenticator with PRF, resident keys and user verification.
  *
  * @param {import('@playwright/test').Page} page
+ * @param {{ prf?: boolean }} [options] `prf: false` for one without, as some
+ *   passkey managers are
  */
-export async function addVirtualAuthenticator(page) {
+export async function addVirtualAuthenticator(page, { prf = true } = {}) {
 	// No word between two prompts: the provider's <passkey-step-dialog> is
 	// connected in a test build only for a page that sets `__padPasskeySteps`.
 	const cdp = await page.context().newCDPSession(page);
@@ -27,7 +29,7 @@ export async function addVirtualAuthenticator(page) {
 			hasUserVerification: true,
 			isUserVerified: true,
 			hasLargeBlob: true,
-			hasPrf: true,
+			hasPrf: prf,
 			automaticPresenceSimulation: true
 		}
 	});
