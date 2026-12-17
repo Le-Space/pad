@@ -45,8 +45,8 @@ importers:
         specifier: 11.0.0
         version: 11.0.0
       '@le-space/orbitdb-identity-provider-webauthn-did':
-        specifier: 0.14.1
-        version: 0.14.1(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
+        specifier: 0.16.0
+        version: 0.16.0(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
       '@libp2p/autonat':
         specifier: 3.0.24
         version: 3.0.24
@@ -662,6 +662,18 @@ packages:
   '@helia/utils@3.0.8':
     resolution: {integrity: sha512-7r8ozbgTBKoH+300I8Wey78rYOVtIdgkNKi6ZuokeSpQtKc99gwU+Gbb+s71qazko1h2AldrRXlNL8iPuHS2yQ==}
 
+  '@hpke/common@1.13.0':
+    resolution: {integrity: sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==}
+    engines: {node: '>=16.0.0'}
+
+  '@hpke/core@1.10.1':
+    resolution: {integrity: sha512-VZOk0rHC4vPsbW/fIRz7Q2IviSl0+9dRhP9yi/PmkKVKjj4vZDs1ufkN47twBFLZmiw37YFtTqBrxKAI7dlOrg==}
+    engines: {node: '>=16.0.0'}
+
+  '@hpke/hybridkem-x-wing@0.7.1':
+    resolution: {integrity: sha512-8BdZnfIagg8MFuShruSbVuj7/ujg63eNaRx/EE8dJzMg1keh2Vm8BPAigEu5Zzskgu9zv001yHYdV7PK8K0+aA==}
+    engines: {node: '>=16.0.0'}
+
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
     engines: {node: '>=18.18.0'}
@@ -777,6 +789,12 @@ packages:
 
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.1':
     resolution: {integrity: sha512-H17UuAwLrKOgdkSXFgnn+qar41NUelLV3aTCFnzH4q5RTEReBvdl5x8/oVFkF2JlKPco26T6cGu4B1rYb2Oiqg==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@orbitdb/core': 4.0.4
+
+  '@le-space/orbitdb-identity-provider-webauthn-did@0.16.0':
+    resolution: {integrity: sha512-0ZX+yH7ySpd+MENtspkaRrWdvWjYLnZZqHcEQ1KeTO8fBOl2NExlNqrf36GsqiFY1CBxcCOBlFjYA9IVCmu9Mg==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@orbitdb/core': 4.0.4
@@ -3271,6 +3289,10 @@ packages:
   mkdirp-classic@0.5.3:
     resolution: {integrity: sha512-gKLcREMhtuZRwRAfqP3RFW+TK4JqApVBtOIftVgjuABpAtpxhPGaDcfvbhNvD0B8iD1oUr/txX35NjcaY6Ns/A==}
 
+  mlkem@2.7.2:
+    resolution: {integrity: sha512-oXYAlmmosZ2bfe75Hb8zr3Egr3KDH5i0dq3Tlx8bqGwvh4BpGxN1GUFc3zmpl/X+vk4QOh89xmpHbhFrQ+nI3g==}
+    engines: {node: '>=16.0.0'}
+
   module-error@1.0.2:
     resolution: {integrity: sha512-0yuvsqSCv8LbaOKhnsQ/T5JhyFlCYLPXK3U2sgV10zoKQwzs/MyfuQUOZQ1V/6OCOJsK/TRgNVrPuPDqtdMFtA==}
     engines: {node: '>=10'}
@@ -5226,6 +5248,17 @@ snapshots:
       progress-events: 1.1.0
       race-signal: 2.0.2
 
+  '@hpke/common@1.13.0': {}
+
+  '@hpke/core@1.10.1':
+    dependencies:
+      '@hpke/common': 1.13.0
+
+  '@hpke/hybridkem-x-wing@0.7.1':
+    dependencies:
+      '@hpke/common': 1.13.0
+      mlkem: 2.7.2
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -5415,6 +5448,25 @@ snapshots:
 
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.1(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))':
     dependencies:
+      '@ipld/dag-cbor': 10.0.1
+      '@ipld/dag-ucan': 3.4.5
+      '@le-space/ucanto-principal': 9.1.2
+      '@libp2p/crypto': 5.1.24
+      '@libp2p/logger': 6.2.17
+      '@orbitdb/core': 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
+      '@simplewebauthn/browser': 13.3.0
+      cbor-web: 9.0.2
+      iso-base: '@le-space/iso-base@4.3.0'
+      iso-did: '@le-space/iso-did@2.1.2'
+      iso-passkeys: '@le-space/iso-passkeys@0.3.1'
+      iso-web: 3.1.2
+      iso-webauthn-varsig: '@le-space/iso-webauthn-varsig@0.3.0'
+      multiformats: 14.0.5
+
+  '@le-space/orbitdb-identity-provider-webauthn-did@0.16.0(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))':
+    dependencies:
+      '@hpke/core': 1.10.1
+      '@hpke/hybridkem-x-wing': 0.7.1
       '@ipld/dag-cbor': 10.0.1
       '@ipld/dag-ucan': 3.4.5
       '@le-space/ucanto-principal': 9.1.2
@@ -8713,6 +8765,8 @@ snapshots:
       minipass: 7.1.3
 
   mkdirp-classic@0.5.3: {}
+
+  mlkem@2.7.2: {}
 
   module-error@1.0.2: {}
 
