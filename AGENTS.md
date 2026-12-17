@@ -161,6 +161,41 @@ which must print 3.
   why a forger, and the test hook `forgeUnder`, set the client ID only after
   reading the sheet in. A test that forges any other way forges nothing.
 
+## Private projects
+
+- **Sealing goes through one seam, the codec** (`src/lib/project/codec.js`).
+  `openProject` takes `codecFor(address)`; an open project's codec passes
+  entries as they are, a private project's is its key ring
+  (`src/lib/private/key-ring.js`). `decode` answers `HANDLED` for what is no
+  entry (a grant), `WAITING` for a sealed entry whose key has not arrived, and
+  `null` for one that does not open. Waiting entries are folded when a key
+  arrives: the log is read newest first, so the grant, which is written first,
+  is read last.
+- **The formats are versioned and bound** (`src/lib/private/sealing.js`). A
+  sealed entry is `{ v: 1, sealed: { epoch, iv, ct } }`, AES-GCM over the
+  entry's dag-cbor, with the database's id and the epoch as additional data. A
+  grant is `{ v: 1, grant: { epoch, to, envelope } }`, the envelope the
+  provider's `sealFor` (`./vault/handover`, X-Wing, `v: 2`), its slot the
+  database, epoch and DID. Change a format, change its version and its
+  `info`/label strings.
+- **The PRF output is read once, by the app**, right after the passkey is
+  created or found (`prfOutputOf` in `src/lib/identity/passkey.js`), and handed
+  to the provider (`prfOutput`) and to the session, which derives the
+  agreement key and wipes the bytes. The provider then does not ask again, so
+  the prompt counts stay what the start card promises; a restore already read
+  it and is not asked at all. Read it without a `prfInput` of your own: the
+  signing key must come from the same bytes as before.
+- **No handover by hand.** Key handover is the provider's `./vault/handover`
+  (Le-Space/orbitdb-identity-provider-webauthn-did#113): no X25519 of pad's
+  own, no `@noble/*` import. If a step needs what the provider does not have,
+  stop and ask.
+- **A private database is told by its name and controller**: `pad-private-v1-`
+  followed by 32 random hex digits, type `events`, controller `orbitdb`. One
+  opened by an address that is not all three is closed again. The controller
+  is registered under OrbitDB's own type, because a database opened by its
+  address builds its controller from the registry, not from what the caller
+  passes.
+
 ## Security rules that are already decided
 
 - Cryptography through WebCrypto first. No direct `@noble/*` import as a new

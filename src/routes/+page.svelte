@@ -22,6 +22,7 @@
 		wipePersistentStorage
 	} from '$lib/storage/storage-mode.js';
 	import StartCard from '$lib/ui/StartCard.svelte';
+	import { PrivateProjectNeedsPrf } from '$lib/private/needs-prf.js';
 
 	// This app offers the choice, so everything it remembers follows it.
 	honourStorageChoice();
@@ -34,6 +35,8 @@
 	let keep = $state(keptBefore);
 	/** @type {'none' | 'create' | 'use'} */
 	let who = $state('none');
+	/** What a new project is: open to whoever has its words, or private. @type {'open' | 'private'} */
+	let kind = $state('open');
 	let name = $state(recall(NAME_STORAGE_KEY) ?? '');
 	let busy = $state(false);
 	let error = $state('');
@@ -80,15 +83,28 @@
 			const wiping = !keepHere && keptBefore;
 			if (wiping) await wipePersistentStorage();
 
-			const words = !fresh && link.words ? link.words : generateSpanishMnemonic();
+			/** @type {import('$lib/session.js').SessionTarget} */
+			const target =
+				!fresh && link.address
+					? { address: link.address }
+					: !fresh && link.words
+						? { words: link.words }
+						: kind === 'private'
+							? { newPrivate: true }
+							: { words: generateSpanishMnemonic() };
+			if ('newPrivate' in target && who === 'none') {
+				error =
+					'A private project needs a passkey: its key is sealed to the key the passkey gives.';
+				return;
+			}
 			const opened =
 				who === 'none'
-					? await openWith(words, null)
-					: await startWithPasskey(words, { askFirst: wiping });
+					? await openWith(target, null)
+					: await startWithPasskey(target, { askFirst: wiping });
 			if (!opened) return;
 			// Whoever starts a project writes its first sheet. Whoever opens one
 			// by its link waits for what is there.
-			if (fresh || !link.words) opened.session.project.addSheet('Sheet 1');
+			if (fresh || (!link.words && !link.address)) opened.session.project.addSheet('Sheet 1');
 
 			Pad = opened.Pad;
 			session = opened.session;
@@ -97,7 +113,9 @@
 			error =
 				cause instanceof PasskeyStepCancelled
 					? 'Stopped before the passkey was asked. Nothing was written.'
-					: `pad could not start: ${cause instanceof Error ? cause.message : String(cause)}`;
+					: cause instanceof PrivateProjectNeedsPrf
+						? cause.message
+						: `pad could not start: ${cause instanceof Error ? cause.message : String(cause)}`;
 		} finally {
 			busy = false;
 		}
@@ -107,11 +125,11 @@
 	 * Every prompt of the start is numbered, and every one after the first is
 	 * announced by the dialog and started by its button.
 	 *
-	 * @param {string} words
+	 * @param {import('$lib/session.js').SessionTarget} target
 	 * @param {{ askFirst: boolean }} options deleting what was kept took a moment, so
 	 *   the click on "Start" may be too long ago for the first prompt too
 	 */
-	async function startWithPasskey(words, { askFirst }) {
+	async function startWithPasskey(target, { askFirst }) {
 		const passkey = await loadPasskey();
 		const mode = who === 'create' ? 'create' : 'use';
 		const typed = name.trim();
@@ -127,20 +145,25 @@
 					'This device has no passkey for pad on this address. Create one, or start without a passkey.';
 				return null;
 			}
-			return openWith(words, { credential, name: typed || null });
+			// Read once, here: the signing key and a private project's key both
+			// come from it, and the prompt it costs is one the start made anyway.
+			const prfOutput = await passkey.prfOutputOf(credential);
+			// Said before the identity is signed, not after: that prompt would be in vain.
+			if ('newPrivate' in target && !prfOutput) throw new PrivateProjectNeedsPrf();
+			return openWith(target, { credential, name: typed || null, prfOutput });
 		});
 	}
 
 	/**
-	 * @param {string} words
-	 * @param {{ credential: any, name: string | null } | null} passkey
+	 * @param {import('$lib/session.js').SessionTarget} target
+	 * @param {{ credential: any, name: string | null, prfOutput: Uint8Array | null } | null} passkey
 	 */
-	async function openWith(words, passkey) {
+	async function openWith(target, passkey) {
 		const [{ openSession }, pad] = await Promise.all([
 			import('$lib/session.js'),
 			import('$lib/ui/Pad.svelte')
 		]);
-		const opened = await openSession(words, { onChange: () => (changes += 1), passkey });
+		const opened = await openSession(target, { onChange: () => (changes += 1), passkey });
 		return { session: opened, Pad: pad.default };
 	}
 
@@ -159,7 +182,7 @@
 {#if session && Pad}
 	<Pad {session} {changes} wanted={link.sheet} />
 {:else}
-	<StartCard {link} bind:keep bind:who bind:name {busy} {error} onStart={start} />
+	<StartCard {link} bind:keep bind:who bind:name bind:kind {busy} {error} onStart={start} />
 {/if}
 
 <passkey-step-dialog bind:this={passkeyStepDialog} lang="en"></passkey-step-dialog>

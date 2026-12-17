@@ -4,16 +4,17 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 3.** A project with several sheets behind a link, two
-> browsers writing on it together, every save a version that can be looked at
-> and restored, and a passkey to write with: every version says whose passkey
-> signed it, and each author's text has their colour. Encryption and the
+> **Status: milestone 4, step 1.** A project with several sheets behind a
+> link, two browsers writing on it together, every save a version that can be
+> looked at and restored, and a passkey to write with: every version says whose
+> passkey signed it, and each author's text has their colour. A private project
+> is sealed, and for now its creator alone reads and writes it. Members and the
 > archive are still to come. Every push to `main` is tested, published to Aleph IPFS and linked
 > to <https://pad.le-space.de>.
 
-Until encryption arrives with milestone 4, **everything written into a project
-is public and editable by anyone who has or guesses its three words.** What
-that means, and what each milestone changes:
+**Everything written into an open project is public and editable by anyone
+who has or guesses its three words.** A private project is sealed; losing its
+passkey loses it. What that means, and what each milestone changes:
 [docs/threat-model.md](docs/threat-model.md).
 
 ## Milestones
@@ -33,6 +34,11 @@ that a new device does not wait for a project's whole history.
 
 - **A project** is one OrbitDB `events` database, named by three words:
   `#pad=coral-valle-mar`.
+- **A private project** is one too, named by its address, `#db=zdpu…`, and
+  written by its creator's DID alone. Every entry is sealed with AES-GCM under
+  the project key, and the key itself is in the log as a grant: sealed with
+  HPKE and X-Wing to an agreement key the creator's passkey gives (PRF). No
+  key is stored anywhere; the passkey opens it again.
 - **A sheet** is a Yjs document. Every save appends one signed Yjs update to
   the project's log; the text on screen is the log, folded.
 - **A version** is an entry, named by its hash. What the sheet said then is

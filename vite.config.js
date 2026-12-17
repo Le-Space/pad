@@ -27,6 +27,14 @@ function installedVersion(name) {
 }
 
 export default defineConfig({
+	// Pre-bundled up front: found only once a spec imports them, they made
+	// Vite reload a running unit test.
+	optimizeDeps: {
+		include: [
+			'@le-space/orbitdb-identity-provider-webauthn-did/vault',
+			'@le-space/orbitdb-identity-provider-webauthn-did/vault/handover'
+		]
+	},
 	test: {
 		include: ['src/**/*.spec.js'],
 		browser: {

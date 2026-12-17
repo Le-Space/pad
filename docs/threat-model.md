@@ -5,15 +5,17 @@ wrote what with milestone 3, encryption with milestone 4. This page says plainly
 what that means for anyone who types something into it: first what holds until
 then, then what each milestone changes.
 
-> **Where the code is:** milestone 3: writing with a passkey, every version
-> saying whose passkey signed it, each author's text in their colour, and the
-> identity documents travelling beside the entries. This page describes that,
-> and changes in the same pull request as the code it describes. The table at
-> the end says what the later milestones are planned to change; none of that is
-> built.
+> **Where the code is:** milestone 3, and the first step of milestone 4:
+> writing with a passkey, every version saying whose passkey signed it, each
+> author's text in their colour, the identity documents travelling beside the
+> entries, and a private project for its creator alone. This page describes
+> that, and changes in the same pull request as the code it describes. The
+> table at the end says what the later steps are planned to change; none of
+> that is built.
 
-The short version until milestone 4: **treat everything you write as public,
-and editable by anyone who has or guesses the project's three words.**
+The short version: **in an open project, treat everything you write as public,
+and editable by anyone who has or guesses its three words.** A private project
+is sealed, and for now only the passkey that started it reads and writes it.
 
 Weaknesses in the code itself are a separate matter; report them privately to
 security@le-space.de.
@@ -28,16 +30,20 @@ security@le-space.de.
 | The author key      | Without a passkey: a software key OrbitDB generates. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. With a passkey: below. |
 | A passkey's DID     | The passkey's own public key, written as `did:key:…`. Public: it stands beside every entry its owner writes, in every project on this address.                                                          |
 | The signing key     | Derived from the passkey's PRF output, so one passkey gives one key on every device. Held in the page's memory only, in both storage choices, and asked from the passkey again every session.           |
-| The author's name   | What its author typed on the start card. It travels in every entry they write, readable by the relay and by anyone with the link until milestone 4. Nothing checks it.                                  |
+| The author's name   | What its author typed on the start card. It travels in every entry they write: in an open project readable by the relay and by anyone with the link, in a private one sealed. Nothing checks it.        |
+| A private project   | Its entries sealed with AES-GCM under a project key. Its address is in the link and is no secret; it says where the ciphertext is.                                                                      |
+| The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches its member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                           |
+| The agreement key   | Derived from the passkey's PRF output, like the signing key, and held in memory only. Its public half goes into the grants; its private half opens them.                                                |
 | Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                       |
 | The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                          |
 
 ## Who is involved, and what each one can do
 
-- **Anyone who has the link, or guesses the words.** Reads every sheet and its
-  whole history, writes, and can empty a sheet. The addresses of all 262,144
-  possible projects can be computed without asking anyone, so "nobody knows our
-  three words" protects nothing.
+- **Anyone who has the link, or guesses the words.** In an open project: reads
+  every sheet and its whole history, writes, and can empty a sheet. The
+  addresses of all 262,144 possible open projects can be computed without
+  asking anyone, so "nobody knows our three words" protects nothing. In a
+  private project: gets ciphertext, and writes nothing.
 - **The relay** ([orbitdb-relay](https://github.com/NiKrause/orbitdb-relay)).
   Introduces peers, carries traffic between browsers that cannot reach each
   other, and keeps a copy of the project so a device that comes later still
@@ -120,14 +126,48 @@ security@le-space.de.
   under the hash of its bytes, and OrbitDB checks it as it checks one fetched
   from the network.
 
+## What a private project protects against
+
+Milestone 4, step 1: a private project for its creator alone. Members come
+with the next step.
+
+- **The relay, and anyone with the link, reading it.** Every entry, the sheet
+  titles and author names in it, is sealed in the browser before it is
+  written: AES-GCM with a 256-bit project key and a fresh 96-bit nonce. The
+  seal names the project and the key's epoch, so a sealed entry copied into
+  another project, or under another epoch, does not open. A browser without
+  the key holds the entries, shows none of them, and says why.
+- **Anyone else writing in it.** Its database is opened with OrbitDB's own
+  access controller, whose write set names the creator's DID and nobody else.
+  A browser refuses an entry by any other key, and so does the relay.
+- **The project key on the disk.** It is in memory only, in both storage
+  choices. It reaches its member as a grant in the project's own log: sealed
+  with HPKE to the member's agreement key, using X-Wing (ML-KEM-768 together
+  with X25519, so it holds if either one does). The agreement key comes from
+  the passkey's PRF output, as the signing key does. So the passkey opens the
+  project again in every session and on every device that gives the same PRF
+  output, and a copied browser profile holds ciphertext and a sealed grant.
+- **A passkey that cannot do this.** A private project needs a passkey that
+  gives a PRF output. One that does not cannot start one; the start card says
+  so beforehand, and open projects still work with it. Nothing is stored in
+  the browser in its place.
+
 ## What it cannot protect against
 
-- **Anyone reading your sheets.** No encryption before milestone 4. Do not type
-  anything you would not put on a public notice board.
-- **Anyone changing or emptying them.** No access control. Anyone can add
-  sheets, rename them, empty them, and restore any version of them. Nothing
-  is lost by any of this, since every earlier state stays a version; but
-  nothing stops it from happening again either.
+- **Anyone reading an open project.** An open project is not encrypted. Do not
+  type anything into one that you would not put on a public notice board.
+- **Anyone changing or emptying an open project.** No access control. Anyone
+  can add sheets, rename them, empty them, and restore any version of them.
+  Nothing is lost by any of this, since every earlier state stays a version;
+  but nothing stops it from happening again either.
+- **What a private project shows on the outside.** That it exists, its
+  address, which DID writes in it (beside every entry, and in every grant),
+  when, how often, and roughly how much. The relay sees all of that, and so
+  does anyone with the link.
+- **Losing the passkey of a private project.** Its key is sealed to that
+  passkey and to nothing else. Lose the passkey, or move to one that gives
+  another PRF output, and nobody reads the project again: there is no
+  recovery. Keep anything you cannot lose somewhere else as well.
 - **A restore that is none.** "Says it restores …" in the list of versions is
   what the entry's author states. The entry is an update like any other and
   can change the sheet to anything.
@@ -163,9 +203,9 @@ security@le-space.de.
 - **Somebody with your unlocked device.** Whoever can unlock your passkey can
   write as you. And a lost passkey is a lost author: a new one is a new DID,
   and nothing links the two.
-- **Writing stays open to all.** A passkey says who wrote; it stops nobody.
-  Anyone with the link can still change or empty a sheet, with a passkey or
-  without.
+- **Writing stays open to all, in an open project.** A passkey says who
+  wrote; it stops nobody. Anyone with the link can still change or empty a
+  sheet there, with a passkey or without.
 - **A wrong time on an entry.** The time shown with a version is its author's
   own clock, as the author states it. It is not proven, in any milestone. The
   order of the versions does not depend on it; the order of the sheets does,
@@ -181,8 +221,8 @@ security@le-space.de.
   published one. Your own Kubo node or IPFS Companion fetches by CID instead of
   trusting a gateway.
 - **A copied browser profile, if you chose to keep things on the device.**
-  Text and blocks are then stored unencrypted; so is the author key of a
-  browser that writes without a passkey. Whoever copies the profile has the
+  An open project's text and blocks are then stored unencrypted; so is the
+  author key of a browser that writes without a passkey. Whoever copies the profile has the
   project and can write as that browser. A passkey's signing key is not kept,
   so nobody writes as the passkey without it.
 - **Losing the project.** In memory mode nothing survives a reload on your
@@ -195,21 +235,21 @@ security@le-space.de.
 
 ## What the milestones change
 
-Milestones 4 and 5 are planned, not built. The right-hand column is what each one will still leave open as designed; it is
+Milestone 4 is built in steps, and so far the first; milestone 5 is planned. The right-hand column is what each one will still leave open as designed; it is
 filled in exactly when the milestone is built.
 
-| Milestone            | Adds                                                                               | Still open                                                                                                                                                                                                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.         | Everything above.                                                                                                                                                                                                                                                                  |
-| 2 Versions           | Every save is a version; any of them can be restored.                              | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                                    |
-| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.        | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. A colour in the text rests on an unsigned client ID: contested means none. |
-| 4 Encryption         | Sealed entries; the project key reaches a member wrapped to that member's own key. | A member who was removed keeps the keys they were given and what was written under them. Who wrote, how often, how much and when stays visible, to a relay too. The key handover uses X25519, which is not post-quantum; its envelope carries a version so it can change.          |
-| 5 Archive            | The log archived outside the browser as sealed increments.                         | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                                        |
+| Milestone            | Adds                                                                                                                                                                                                                            | Still open                                                                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.                                                                                                                                                      | Everything above.                                                                                                                                                                                                                                                                  |
+| 2 Versions           | Every save is a version; any of them can be restored.                                                                                                                                                                           | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                                    |
+| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.                                                                                                                                                     | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. A colour in the text rests on an unsigned client ID: contested means none. |
+| 4 Encryption         | Private projects, sealed; the project key reaches a member sealed to that member's own key (HPKE, X-Wing). Step 1, built: for the creator alone. Step 2: members, who ask and are let in. Step 3: removing one, with a new key. | Who wrote, how often, how much and when stays visible, to a relay too. A lost passkey is a lost project. A member who was removed keeps the keys they were given and what was written under them. The grant's envelope carries a version so its scheme can change.                 |
+| 5 Archive            | The log archived outside the browser as sealed increments.                                                                                                                                                                      | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                                        |
 
 ## What you can do
 
-- **Write nothing personal into a project before milestone 4.** It is a shared
-  notice board.
+- **Write nothing personal into an open project.** It is a shared notice
+  board. Start a private one for that, with a passkey that gives a PRF output.
 - **Stay in memory** on a device that is not yours.
 - **Turn a VPN on** if the peer you connect to should not learn your IP
   address.
