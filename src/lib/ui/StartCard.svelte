@@ -32,6 +32,7 @@
 	} = $props();
 
 	const THREAT_MODEL = 'https://github.com/Le-Space/pad/blob/main/docs/threat-model.md';
+	const FAQ = 'https://github.com/Le-Space/pad/blob/main/docs/faq.md';
 
 	// A private project needs a passkey: without one, the choice goes back.
 	$effect(() => {
@@ -95,6 +96,10 @@
 		<p class="mt-2">
 			<a class="text-link underline" href={THREAT_MODEL} target="_blank" rel="noreferrer"
 				>What pad protects against, and what not</a
+			>
+			·
+			<a class="text-link underline" href={FAQ} target="_blank" rel="noreferrer"
+				>Questions and answers</a
 			>
 		</p>
 	</div>
@@ -187,7 +192,7 @@
 				data-testid="start-kind-private"
 			/>
 			<span
-				><span class="text-heading">Private.</span> Sealed, for you alone for now.
+				><span class="text-heading">Private.</span> Sealed; you let others in when they ask.
 				{who === 'none'
 					? 'Needs a passkey that can give a key (PRF); not every passkey manager can.'
 					: 'Your passkey has to be able to give a key (PRF); not every passkey manager can.'}</span
