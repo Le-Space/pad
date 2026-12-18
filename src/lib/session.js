@@ -19,6 +19,7 @@ import { cleanName, isPasskeyIdentity } from './identity/author.js';
 import { colourRanges } from './project/colour-ranges.js';
 import {
 	createCarriedDocuments,
+	fileIdentityBlock,
 	identityTopic,
 	offerIdentityBlocks,
 	receiveIdentityBlocks,
@@ -29,7 +30,10 @@ import { plainCodec } from './project/codec.js';
 import { createKeyRing } from './private/key-ring.js';
 import { makeGrant, newProjectKey, ownAgreementKey } from './private/sealing.js';
 import { PrivateProjectNeedsPrf } from './private/needs-prf.js';
+import { accessCode, makeRequest, readRequest, requestTopic } from './private/access-request.js';
+import { hearRequests, keepAsking } from './private/requests.js';
 import * as dagCbor from '@ipld/dag-cbor';
+import { base58btc } from 'multiformats/bases/base58';
 import * as Y from 'yjs';
 
 /**
@@ -90,10 +94,10 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	const project = await openProject(node.orbitdb, projectTarget(target, me.did), {
 		onChange,
 		authorName: me.name,
-		codecFor: (address) =>
+		codecFor: (address, { signedByCreator }) =>
 			'words' in target
 				? plainCodec
-				: (ring = createKeyRing({ address, did: me.did, agreementKey })),
+				: (ring = createKeyRing({ address, did: me.did, agreementKey, signedByCreator })),
 		beforeFirstWrite: () => {
 			wrote = true;
 			// Ahead of the entry, for the peers already here. Order is not
@@ -119,6 +123,97 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	const stopWatching = onConnectionsChanged(() => onChange?.());
 	const relays = relayPeerIds();
 
+	// --- Letting members in (milestone 4, step 2) --------------------------
+	//
+	// Live only: a request goes from the asking page to the creator's over
+	// gossipsub, while both have the project open (requests.js). What the
+	// creator answers goes into the log and the access controller, and so
+	// reaches the one who asked whenever they come back.
+
+	const keys = /** @type {import('./private/key-ring.js').KeyRing | null} */ (ring);
+	const creator = keys !== null && (await project.isCreator(me.did));
+	const requestsTopic = requestTopic(project.address);
+	/** DIDs let in during this session, until their grant has been read back. */
+	const letIn = new Set();
+	const desk =
+		creator && keys
+			? hearRequests({
+					pubsub,
+					topic: requestsTopic,
+					read: (bytes) =>
+						readRequest(bytes, {
+							address: project.address,
+							identities: node.orbitdb.identities,
+							file: async (document) => {
+								const cid = await fileIdentityBlock(node.helia.blockstore, document, carried);
+								return cid ? cid.toString(base58btc) : null;
+							}
+						}),
+					skip: (did) => did === me.did || letIn.has(did) || keys.hasGrant(did),
+					onChange
+				})
+			: null;
+	/** Whether this browser may ask: in a private project it holds no key for, with a passkey that has PRF. */
+	const canAsk = keys !== null && !creator && me.did !== null && agreementKey !== null;
+	/** @type {ReturnType<typeof keepAsking> | null} */
+	let asking = null;
+	const stopAskingOnKey = keys?.onKey(() => {
+		asking?.stop();
+		onChange?.();
+	});
+
+	/** Ask the creator to be let in, and keep asking until the key arrives. */
+	async function askForAccess() {
+		if (!canAsk || !keys || !agreementKey || !me.did || asking || keys.member) return;
+		const request = await makeRequest({
+			address: project.address,
+			identity,
+			name: me.name,
+			publicKey: agreementKey.publicKey
+		});
+		if (asking || keys.member) return;
+		asking = keepAsking({ pubsub, topic: requestsTopic, request, onChange });
+		onChange?.();
+	}
+
+	/** Where this browser's request stands. */
+	function askingState() {
+		return {
+			asking: asking !== null && !keys?.member,
+			creatorHere: asking?.creatorHere() ?? false
+		};
+	}
+
+	/**
+	 * Let in whoever asked under a DID: the permission to write first, then the
+	 * key, sealed to the agreement key their request carried. In that order,
+	 * so that by the time a member holds the key, the permission is usually
+	 * there too. Only the creator's browser can.
+	 *
+	 * @param {string} did
+	 * @returns {Promise<boolean>} false when nobody under that DID is asking
+	 */
+	async function letInRequest(did) {
+		if (!desk || !keys) throw new Error('Only the creator lets anyone in.');
+		const request = desk.take(did);
+		if (!request) return false;
+		letIn.add(did);
+		try {
+			await project.grantWrite(did);
+			const grant = await keys.withKeyBytes((raw, epoch) =>
+				makeGrant(raw, { address: project.address, epoch, to: did, publicKey: request.publicKey })
+			);
+			await project.appendAsIs(grant);
+			return true;
+		} catch (error) {
+			letIn.delete(did);
+			desk.putBack(request);
+			throw error;
+		} finally {
+			onChange?.();
+		}
+	}
+
 	/** What the status line shows. */
 	function status() {
 		const connected = new Set(
@@ -137,6 +232,9 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	async function close() {
 		stopWatching();
 		stopHearing();
+		stopAskingOnKey?.();
+		asking?.stop();
+		desk?.stop();
 		await project.close();
 		await stopNode();
 	}
@@ -152,7 +250,27 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		return ring.member ? 'member' : 'locked';
 	}
 
-	const session = { peerId: node.peerId, me, project, status, access, close };
+	const session = {
+		peerId: node.peerId,
+		me,
+		project,
+		status,
+		access,
+		close,
+		/** Whether this browser created the private project, and so lets others in. */
+		creator,
+		/** Whether this browser may ask to be let in. */
+		canAsk,
+		/** The code both screens show for this browser's DID, to compare before letting it in. */
+		code: me.did ? accessCode(me.did) : null,
+		askForAccess,
+		askingState,
+		/** The requests waiting for the creator, oldest first. */
+		requests: () => desk?.list() ?? [],
+		letIn: letInRequest,
+		/** @param {string} did */
+		dismiss: (did) => desk?.dismiss(did)
+	};
 	installTestHook({ ...session, heard, identityHash: identity.hash }, relays);
 	return session;
 }
@@ -186,7 +304,7 @@ async function grantFirstKey(project, ring, { did, agreementKey }) {
 			publicKey: agreementKey.publicKey
 		});
 		if (import.meta.env.VITE_E2E === 'true') keysMadeHere.push(bytesToBase64(raw));
-		ring.add(0, key);
+		ring.addMine(grant.grant, key);
 		await project.appendAsIs(grant);
 	} finally {
 		raw.fill(0);
@@ -201,10 +319,41 @@ function bytesToBase64(bytes) {
 /**
  * What the browser tests read. Present only in a build made for them.
  *
- * @param {{ peerId: string, me: { did: string | null, name: string | null }, project: Awaited<ReturnType<typeof openProject>>, heard: Set<string>, identityHash: string, access: () => string }} session
+ * @param {{
+ *   peerId: string,
+ *   me: { did: string | null, name: string | null },
+ *   project: Awaited<ReturnType<typeof openProject>>,
+ *   heard: Set<string>,
+ *   identityHash: string,
+ *   access: () => string,
+ *   creator: boolean,
+ *   code: string | null,
+ *   askForAccess: () => Promise<void>,
+ *   askingState: () => { asking: boolean, creatorHere: boolean },
+ *   requests: () => { did: string, name: string | null, at: number, code: string }[],
+ *   letIn: (did: string) => Promise<boolean>,
+ *   dismiss: (did: string) => void
+ * }} session
  * @param {Set<string>} relays
  */
-function installTestHook({ peerId, me, project, heard, identityHash, access }, relays) {
+function installTestHook(
+	{
+		peerId,
+		me,
+		project,
+		heard,
+		identityHash,
+		access,
+		creator,
+		code,
+		askForAccess,
+		askingState,
+		requests,
+		letIn,
+		dismiss
+	},
+	relays
+) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
@@ -225,6 +374,14 @@ function installTestHook({ peerId, me, project, heard, identityHash, access }, r
 		getHeads: () => project.heads(),
 		getAccess: access,
 		getWaiting: () => project.waitingCount(),
+		isCreator: () => creator,
+		getCode: () => code,
+		askForAccess,
+		getAsking: askingState,
+		getRequests: () => requests().map(({ did, name, at, code }) => ({ did, name, at, code })),
+		letIn,
+		dismiss,
+		mayWrite: (/** @type {string} */ did) => project.mayWrite(did),
 		// Every entry's value as the log holds it, dag-cbor in base64: what a
 		// relay, or anyone with the address, holds of this project.
 		getRawValues: async () =>

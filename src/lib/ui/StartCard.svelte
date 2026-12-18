@@ -55,7 +55,8 @@
 		</p>
 	{:else if link.address}
 		<p class="mt-5 text-heading" data-testid="start-private-link">
-			This link opens a private project. Only its members can read it, with their passkey.
+			This link opens a private project. Only its members can read it, with their passkey. Not a
+			member yet? Start with a passkey that has PRF, and ask its creator to let you in.
 		</p>
 	{:else if link.refused != null && link.reason === 'address'}
 		<p class="mt-5 text-alert" role="alert" data-testid="start-refused">

@@ -120,8 +120,8 @@ const RETRY_MS = 2_000;
  * @param {number} [options.atLatestMs] how long typing without a rest may delay an entry
  * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey
  * @param {() => unknown} [options.beforeFirstWrite] awaited once, before this browser's first entry
- * @param {(address: string) => import('./codec.js').Codec} [options.codecFor] how entries are
- *   written and read, once the address is known; as they are, by default
+ * @param {(address: string, helpers: { signedByCreator: (entry: any) => Promise<boolean> }) => import('./codec.js').Codec} [options.codecFor]
+ *   how entries are written and read, once the address is known; as they are, by default
  */
 export async function openProject(
 	orbitdb,
@@ -138,7 +138,33 @@ export async function openProject(
 ) {
 	const db = await openDatabase(orbitdb, target);
 	const address = db.address?.toString?.() ?? String(db.address);
-	const codec = codecFor(address);
+
+	/**
+	 * Whether a DID may let others in: an admin of the access controller,
+	 * which for a private project is its creator alone (decided for
+	 * milestone 4). Its root write set is fixed when the project is made, and
+	 * nothing grants `admin`.
+	 *
+	 * @param {string | null} did
+	 */
+	async function isCreator(did) {
+		if (!did || typeof db.access?.get !== 'function') return false;
+		return (await db.access.get('admin')).has(did);
+	}
+
+	/**
+	 * Whether an entry in the log was signed by the creator. OrbitDB checked
+	 * its signature and identity when it took the entry in; this asks only
+	 * whose identity that was.
+	 *
+	 * @param {any} entry
+	 */
+	async function signedByCreator(entry) {
+		const identity = await orbitdb.identities.getIdentity(entry?.identity).catch(() => null);
+		return isCreator(identity?.id ?? null);
+	}
+
+	const codec = codecFor(address, { signedByCreator });
 	/** Sealed entries whose key has not arrived. Read when one does. */
 	const waitingForKey = new Map();
 
@@ -181,7 +207,7 @@ export async function openProject(
 
 	/** @param {any} entry */
 	async function fold(entry) {
-		const decoded = await codec.decode(entry?.payload?.value);
+		const decoded = await codec.decode(entry?.payload?.value, entry);
 		if (decoded === HANDLED) return;
 		if (decoded === WAITING) {
 			waitingForKey.set(entry.hash, entry);
@@ -516,6 +542,31 @@ export async function openProject(
 		isPrivate: !('words' in target),
 		/** How many entries wait for a key this browser does not hold. */
 		waitingCount: () => waitingForKey.size,
+		isCreator,
+		/**
+		 * Let a DID write to a private project: a grant of `write` in its access
+		 * controller. Only the creator's browser can; anyone else's is refused
+		 * by the controller's own database.
+		 *
+		 * @param {string} did
+		 */
+		grantWrite: async (did) => {
+			if (typeof db.access?.grant !== 'function') {
+				throw new Error('An open project has nobody to let in.');
+			}
+			await db.access.grant('write', did);
+		},
+		/**
+		 * Whether a DID may write here: anyone in an open project; in a private
+		 * one, its creator and whoever was granted `write`.
+		 *
+		 * @param {string | null} did
+		 */
+		mayWrite: async (did) => {
+			if (typeof db.access?.get !== 'function') return true;
+			if (!did) return false;
+			return (await db.access.get('write')).has(did) || (await isCreator(did));
+		},
 		sheets,
 		addSheet,
 		versions,

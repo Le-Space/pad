@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+	AGREEMENT_PUBLIC_KEY_BYTES,
 	makeGrant,
 	newProjectKey,
 	openGrant,
+	openGrantBytes,
 	ownAgreementKey,
 	readGrant,
 	readSealed,
@@ -133,5 +135,42 @@ describe('a grant', () => {
 		await expect(
 			makeGrant(raw, { address: ADDRESS, epoch: 0, to: 'alice', publicKey: alice.publicKey })
 		).rejects.toThrow();
+	});
+
+	it('carries the member’s public agreement key, so a later key can be sealed to them', async () => {
+		const alice = await ownAgreementKey(prfOf(1));
+		const { raw } = await newProjectKey();
+		const grant = await makeGrant(raw, {
+			address: ADDRESS,
+			epoch: 0,
+			to: ALICE,
+			publicKey: alice.publicKey
+		});
+
+		expect(alice.publicKey.length).toBe(AGREEMENT_PUBLIC_KEY_BYTES);
+		expect(readGrant(grant)?.publicKey).toEqual(alice.publicKey);
+		// A grant from step 1 has none, and still reads.
+		const { publicKey, ...before } = grant.grant;
+		void publicKey;
+		expect(readGrant({ v: 1, grant: before })).toMatchObject({ to: ALICE, publicKey: null });
+		expect(
+			readGrant({ v: 1, grant: { ...grant.grant, publicKey: new Uint8Array(32) } })
+		).toBeNull();
+		await expect(
+			makeGrant(raw, { address: ADDRESS, epoch: 0, to: ALICE, publicKey: new Uint8Array(32) })
+		).rejects.toThrow();
+	});
+
+	it('gives its member the key’s bytes again, to seal for someone else', async () => {
+		const alice = await ownAgreementKey(prfOf(1));
+		const { raw } = await newProjectKey();
+		const kept = Uint8Array.from(raw);
+		const grant = /** @type {any} */ (
+			readGrant(
+				await makeGrant(raw, { address: ADDRESS, epoch: 0, to: ALICE, publicKey: alice.publicKey })
+			)
+		);
+
+		expect(await openGrantBytes(grant, alice, { address: ADDRESS })).toEqual(kept);
 	});
 });

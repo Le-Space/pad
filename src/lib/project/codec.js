@@ -6,9 +6,10 @@
  * sealed with. `project.js` knows only this shape:
  *
  * - `encode(value)`: what to append for an entry.
- * - `decode(value)`: the entry, or `WAITING` while its key has not arrived,
- *   or `HANDLED` for a log entry that is not an entry (a grant), or anything
- *   `readEntry` refuses.
+ * - `decode(value, entry)`: the entry, or `WAITING` while its key has not
+ *   arrived, or `HANDLED` for a log entry that is not an entry (a grant), or
+ *   anything `readEntry` refuses. `entry` is the log entry the value came in,
+ *   for who signed it.
  * - `onKey(listener)`: told when a key arrives, so that what waited is read.
  */
 
@@ -20,7 +21,7 @@ export const HANDLED = 'handled';
 /**
  * @typedef {object} Codec
  * @property {(value: any) => Promise<any>} encode
- * @property {(value: any) => Promise<any>} decode
+ * @property {(value: any, entry?: any) => Promise<any>} decode
  * @property {(listener: () => void) => () => void} onKey
  */
 
