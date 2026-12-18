@@ -36,6 +36,40 @@
 		void changes;
 		return session.access();
 	});
+	/** The requests waiting for the creator (milestone 4, step 2). */
+	const requests = $derived.by(() => {
+		void changes;
+		return session.requests();
+	});
+	/** Where this browser's own request stands. */
+	const asking = $derived.by(() => {
+		void changes;
+		return session.askingState();
+	});
+
+	let askFailed = $state(false);
+	async function ask() {
+		askFailed = false;
+		try {
+			await session.askForAccess();
+		} catch (error) {
+			console.error(error);
+			askFailed = true;
+		}
+	}
+
+	/** @type {string | null} */
+	let letInFailed = $state(null);
+	/** @param {string} did */
+	async function letIn(did) {
+		letInFailed = null;
+		try {
+			await session.letIn(did);
+		} catch (error) {
+			console.error(error);
+			letInFailed = did;
+		}
+	}
 	/** What a link to this project names besides the sheet. */
 	const target = { words: project.words, address: project.address };
 
@@ -181,15 +215,109 @@
 		</p>
 	</header>
 
+	{#if session.creator && requests.length > 0}
+		<section
+			class="mb-3 rounded-xl border border-heading bg-surface p-4"
+			aria-labelledby="access-requests-title"
+			data-testid="access-requests"
+		>
+			<h2 id="access-requests-title" class="font-semibold text-heading">
+				{requests.length === 1
+					? 'Someone asks to be let in'
+					: `${requests.length} ask to be let in`}
+			</h2>
+			<p class="mt-1 text-sm">
+				Ask them for their code over another channel and compare it: anyone with the link can ask,
+				under any name. Letting someone in gives them the key. They read everything in this project,
+				older versions included, and write.
+			</p>
+			<ul class="mt-3 flex flex-col gap-2">
+				{#each requests as request (request.did)}
+					<li
+						class="flex flex-wrap items-center gap-x-3 gap-y-1"
+						data-testid="access-request"
+						data-did={request.did}
+					>
+						<span class="text-heading" data-testid="access-request-name"
+							>{request.name ?? 'No name given'}</span
+						>
+						<span
+							class="font-mono text-sm text-heading"
+							title={request.did}
+							data-testid="access-request-code">{request.code}</span
+						>
+						<button
+							class="rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading"
+							onclick={() => letIn(request.did)}
+							data-testid="access-let-in"
+						>
+							Let in
+						</button>
+						<button
+							class="px-2 py-1 text-sm text-link underline"
+							onclick={() => session.dismiss(request.did)}
+							data-testid="access-dismiss"
+						>
+							Dismiss
+						</button>
+						{#if letInFailed === request.did}
+							<span class="text-sm text-alert" role="alert">That did not work. Try again.</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if access === 'locked'}
 		<main class="mt-3 rounded-xl border border-border bg-surface p-6" data-testid="locked">
 			<p class="text-heading">This project is private, and this browser holds no key for it.</p>
 			<p class="mt-1 text-sm">
 				Everything in it is sealed: only its members read and write. What reaches this browser stays
-				ciphertext. {session.me.did
-					? 'If this passkey was made a member, its key opens here.'
-					: 'A member opens it with their passkey.'}
+				ciphertext. Whoever created it can let you in.
 			</p>
+			{#if session.canAsk}
+				{#if asking.asking}
+					<p class="mt-4 text-heading" data-testid="asked" data-creator-here={asking.creatorHere}>
+						{asking.creatorHere
+							? 'Asked. The creator has the project open and sees your request.'
+							: 'Asked. The creator does not have the project open right now; your request reaches them as soon as they do.'}
+					</p>
+					<p class="mt-1 text-sm">
+						Keep this page open until they let you in: a request is not stored anywhere. Once they
+						have, the key is in the project, and your passkey opens it here whenever you come back.
+					</p>
+				{:else}
+					<button
+						class="mt-4 rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading"
+						onclick={ask}
+						data-testid="ask-access"
+					>
+						Ask to be let in
+					</button>
+					<p class="mt-1 text-sm">
+						The creator sees your name{session.me.name ? ` (${session.me.name})` : ''} and the code below.
+					</p>
+				{/if}
+				<p class="mt-3 text-sm">
+					Your code:
+					<span
+						class="font-mono text-heading"
+						title={session.me.did ?? ''}
+						data-testid="access-code">{session.code}</span
+					>. Tell it to the creator over another channel, so that they know the request is yours.
+				</p>
+				{#if askFailed}
+					<p class="mt-2 text-sm text-alert" role="alert">
+						The request could not be made. Try again.
+					</p>
+				{/if}
+			{:else}
+				<p class="mt-4 text-sm" data-testid="cannot-ask">
+					To ask to be let in, start pad with a passkey that has PRF. A private project hands its
+					key only to a passkey that can open it again.
+				</p>
+			{/if}
 		</main>
 	{:else}
 		<nav class="flex flex-wrap items-center gap-2" aria-label="Sheets">

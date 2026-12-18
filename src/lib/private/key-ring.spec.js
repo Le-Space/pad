@@ -8,6 +8,15 @@ const ADDRESS = '/orbitdb/zdpuAoFkC5QhuWmNNnszhYpYYq3rWmcEcjqn9ZR9HjAYuUXoU';
 const ALICE = 'did:key:zDnaeAliceAliceAliceAliceAliceAliceAliceAlice';
 const BOB = 'did:key:zDnaeBobBobBobBobBobBobBobBobBobBobBobBobBob';
 
+/** The log entry a value came in: here, only who signed it matters. */
+const CREATOR_ENTRY = { identity: 'creator' };
+const MEMBER_ENTRY = { identity: 'member' };
+const signedByCreator = async (/** @type {any} */ logEntry) => logEntry?.identity === 'creator';
+
+/** @param {{ did: string | null, agreementKey: any }} member */
+const ringFor = ({ did, agreementKey }) =>
+	createKeyRing({ address: ADDRESS, did, agreementKey, signedByCreator });
+
 const entry = (/** @type {number} */ n) =>
 	makeEntry('k3x9p2mwq1', new Uint8Array([n]), 1765700000000 + n);
 
@@ -31,13 +40,13 @@ async function aliceProject() {
 describe('a private project’s keys in one browser', () => {
 	it('hold its entries back until the member’s grant arrives, then open them', async () => {
 		const { agreement, grant, sealed } = await aliceProject();
-		const ring = createKeyRing({ address: ADDRESS, did: ALICE, agreementKey: agreement });
+		const ring = ringFor({ did: ALICE, agreementKey: agreement });
 		let told = 0;
 		ring.onKey(() => (told += 1));
 
 		expect(ring.member).toBe(false);
 		expect(await ring.decode(sealed[0])).toBe(WAITING);
-		expect(await ring.decode(grant)).toBe(HANDLED);
+		expect(await ring.decode(grant, CREATOR_ENTRY)).toBe(HANDLED);
 		expect(ring.member).toBe(true);
 		expect(ring.epoch).toBe(0);
 		expect(told).toBe(1);
@@ -48,9 +57,9 @@ describe('a private project’s keys in one browser', () => {
 	it('read past a grant made for somebody else, and stay locked', async () => {
 		const { agreement, grant, sealed } = await aliceProject();
 		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
-		const ring = createKeyRing({ address: ADDRESS, did: BOB, agreementKey: bob });
+		const ring = ringFor({ did: BOB, agreementKey: bob });
 
-		expect(await ring.decode(grant)).toBe(HANDLED);
+		expect(await ring.decode(grant, CREATOR_ENTRY)).toBe(HANDLED);
 		expect(ring.member).toBe(false);
 		expect(await ring.decode(sealed[0])).toBe(WAITING);
 		void agreement;
@@ -58,19 +67,19 @@ describe('a private project’s keys in one browser', () => {
 
 	it('stay locked for a reader without a passkey, and write nothing', async () => {
 		const { grant, sealed } = await aliceProject();
-		const ring = createKeyRing({ address: ADDRESS, did: null, agreementKey: null });
+		const ring = ringFor({ did: null, agreementKey: null });
 
-		expect(await ring.decode(grant)).toBe(HANDLED);
+		expect(await ring.decode(grant, CREATOR_ENTRY)).toBe(HANDLED);
 		expect(await ring.decode(sealed[0])).toBe(WAITING);
 		await expect(ring.encode(entry(3))).rejects.toThrow(/no key/);
 	});
 
 	it('seal what a member writes so that another browser of theirs opens it', async () => {
 		const { agreement, grant } = await aliceProject();
-		const here = createKeyRing({ address: ADDRESS, did: ALICE, agreementKey: agreement });
-		const there = createKeyRing({ address: ADDRESS, did: ALICE, agreementKey: agreement });
-		await here.decode(grant);
-		await there.decode(grant);
+		const here = ringFor({ did: ALICE, agreementKey: agreement });
+		const there = ringFor({ did: ALICE, agreementKey: agreement });
+		await here.decode(grant, CREATOR_ENTRY);
+		await there.decode(grant, CREATOR_ENTRY);
 
 		const written = await here.encode(entry(7));
 		expect(written).toHaveProperty('sealed');
@@ -79,13 +88,94 @@ describe('a private project’s keys in one browser', () => {
 
 	it('refuse a sealed entry that does not open, and pass anything else to the entry reader', async () => {
 		const { agreement, grant } = await aliceProject();
-		const ring = createKeyRing({ address: ADDRESS, did: ALICE, agreementKey: agreement });
-		await ring.decode(grant);
+		const ring = ringFor({ did: ALICE, agreementKey: agreement });
+		await ring.decode(grant, CREATOR_ENTRY);
 		const { key: stranger } = await newProjectKey();
 
 		expect(
 			await ring.decode(await seal(entry(1), stranger, { address: ADDRESS, epoch: 0 }))
 		).toBeNull();
 		expect(await ring.decode({ v: 1, anything: true })).toBeNull();
+	});
+
+	it('take a grant only from the creator: a member’s grant is read past', async () => {
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const { raw: forged } = await newProjectKey();
+		// A member writes a grant of their own to a newcomer, with a key they chose.
+		const grant = await makeGrant(forged, {
+			address: ADDRESS,
+			epoch: 0,
+			to: BOB,
+			publicKey: bob.publicKey
+		});
+		const ring = ringFor({ did: BOB, agreementKey: bob });
+
+		expect(await ring.decode(grant, MEMBER_ENTRY)).toBe(HANDLED);
+		expect(ring.member).toBe(false);
+		expect(ring.hasGrant(BOB)).toBe(false);
+	});
+
+	it('know who holds a grant of the current epoch', async () => {
+		const { agreement, grant } = await aliceProject();
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const ring = ringFor({ did: ALICE, agreementKey: agreement });
+		await ring.decode(grant, CREATOR_ENTRY);
+
+		expect(ring.hasGrant(ALICE)).toBe(true);
+		expect(ring.hasGrant(BOB)).toBe(false);
+		const toBob = await ring.withKeyBytes((raw, epoch) =>
+			makeGrant(raw, { address: ADDRESS, epoch, to: BOB, publicKey: bob.publicKey })
+		);
+		await ring.decode(toBob, CREATOR_ENTRY);
+		expect(ring.hasGrant(BOB)).toBe(true);
+	});
+
+	it('let the creator seal its key to a newcomer, who then reads what the creator wrote', async () => {
+		const { agreement, grant, sealed } = await aliceProject();
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const alices = ringFor({ did: ALICE, agreementKey: agreement });
+		await alices.decode(grant, CREATOR_ENTRY);
+
+		/** @type {Uint8Array | null} */
+		let seen = null;
+		const toBob = await alices.withKeyBytes(async (raw, epoch) => {
+			seen = raw;
+			return makeGrant(raw, { address: ADDRESS, epoch, to: BOB, publicKey: bob.publicKey });
+		});
+		// The bytes were wiped once the grant was made.
+		expect(Array.from(/** @type {any} */ (seen)).every((byte) => byte === 0)).toBe(true);
+
+		const bobs = ringFor({ did: BOB, agreementKey: bob });
+		expect(await bobs.decode(sealed[0])).toBe(WAITING);
+		expect(await bobs.decode(toBob, CREATOR_ENTRY)).toBe(HANDLED);
+		expect(bobs.member).toBe(true);
+		expect(await bobs.decode(sealed[0])).toEqual(entry(1));
+		// And what Bob writes, Alice reads.
+		expect(await alices.decode(await bobs.encode(entry(9)))).toEqual(entry(9));
+	});
+
+	it('hold a key it made at once, and open its own grant again for its bytes', async () => {
+		const agreement = await ownAgreementKey(new Uint8Array(32).fill(1));
+		const { raw, key } = await newProjectKey();
+		const kept = Uint8Array.from(raw);
+		const grant = await makeGrant(raw, {
+			address: ADDRESS,
+			epoch: 0,
+			to: ALICE,
+			publicKey: agreement.publicKey
+		});
+		const ring = ringFor({ did: ALICE, agreementKey: agreement });
+
+		ring.addMine(grant.grant, key);
+		expect(ring.member).toBe(true);
+		expect(await ring.withKeyBytes(async (bytes) => Uint8Array.from(bytes))).toEqual(kept);
+		expect(() => ring.addMine({ ...grant.grant, to: BOB }, key)).toThrow();
+	});
+
+	it('cannot seal for anyone without a grant of its own', async () => {
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const ring = ringFor({ did: BOB, agreementKey: bob });
+
+		await expect(ring.withKeyBytes(async () => null)).rejects.toThrow(/no grant/);
 	});
 });

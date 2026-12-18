@@ -13,7 +13,8 @@
  *
  * The key reaches a member as a grant, an entry of its own that is not sealed:
  *
- *     { v: 1, grant: { epoch: 0, to: 'did:key:…', envelope: { v: 2, kem: 'x-wing', enc, ct } } }
+ *     { v: 1, grant: { epoch: 0, to: 'did:key:…', envelope: { v: 2, kem: 'x-wing', enc, ct },
+ *                      publicKey: Uint8Array(1216) } }
  *
  * The envelope is the provider's hand-over (`./vault/handover`, HPKE with
  * X-Wing, decided in Le-Space/orbitdb-identity-provider-webauthn-did#113),
@@ -21,6 +22,11 @@
  * and this member. The member's agreement key comes from their passkey's PRF
  * output, so it is never stored: every session derives it again (decided for
  * milestone 4: private projects only with a passkey that has PRF).
+ *
+ * `publicKey` is the member's agreement key, the one the envelope is sealed
+ * to. It is public, and it is kept so that the creator can seal the key of a
+ * later epoch to the same member without asking them again (step 3). Grants
+ * written before step 2 have none.
  *
  * What stays readable, to a relay and to anyone with the address: that an
  * entry is sealed, its epoch, its size, who signed it and when; and for a
@@ -43,6 +49,9 @@ export const AGREEMENT_INFO = 'pad/project-key-agreement/v2';
 const GRANT_LABEL = 'pad/project-key/v1';
 
 const KEY_BYTES = 32;
+
+/** The public half of an X-Wing key: ML-KEM-768's 1184 bytes and X25519's 32. */
+export const AGREEMENT_PUBLIC_KEY_BYTES = 1216;
 const IV_BYTES = 12;
 
 /** The most a sealed entry's ciphertext may carry: an entry's update, its fields, the tag. */
@@ -189,20 +198,29 @@ function grantPlace(address, epoch, to) {
 export async function makeGrant(raw, { address, epoch, to, publicKey }) {
 	if (!isEpoch(epoch)) throw new TypeError(`Not an epoch: ${String(epoch)}`);
 	if (!DID.test(to)) throw new TypeError(`Not a DID: ${String(to)}`);
+	if (!(publicKey instanceof Uint8Array) || publicKey.length !== AGREEMENT_PUBLIC_KEY_BYTES) {
+		throw new TypeError(`An agreement key's public half is ${AGREEMENT_PUBLIC_KEY_BYTES} bytes.`);
+	}
 	const envelope = await sealFor(raw, publicKey, grantPlace(address, epoch, to));
-	return { v: SEALED_VERSION, grant: { epoch, to, envelope } };
+	return { v: SEALED_VERSION, grant: { epoch, to, envelope, publicKey } };
 }
 
 /**
  * @param {unknown} value what a log entry carries
- * @returns {{ epoch: number, to: string, envelope: { v: 2, kem: 'x-wing', enc: string, ct: string } } | null}
+ * @returns {{ epoch: number, to: string, envelope: { v: 2, kem: 'x-wing', enc: string, ct: string }, publicKey: Uint8Array | null } | null}
  */
 export function readGrant(value) {
 	if (value == null || typeof value !== 'object') return null;
 	const { v, grant } = /** @type {Record<string, any>} */ (value);
 	if (v !== SEALED_VERSION || grant == null || typeof grant !== 'object') return null;
-	const { epoch, to, envelope } = grant;
+	const { epoch, to, envelope, publicKey = null } = grant;
 	if (!isEpoch(epoch) || typeof to !== 'string' || !DID.test(to)) return null;
+	if (
+		publicKey !== null &&
+		!(publicKey instanceof Uint8Array && publicKey.length === AGREEMENT_PUBLIC_KEY_BYTES)
+	) {
+		return null;
+	}
 	if (envelope == null || typeof envelope !== 'object') return null;
 	const { v: version, kem, enc, ct } = envelope;
 	if (version !== 2 || kem !== 'x-wing') return null;
@@ -211,20 +229,38 @@ export function readGrant(value) {
 			return null;
 		}
 	}
-	return { epoch, to, envelope: { v: 2, kem: 'x-wing', enc, ct } };
+	return { epoch, to, envelope: { v: 2, kem: 'x-wing', enc, ct }, publicKey };
 }
 
 /**
- * Open a grant made for this member. Throws when it was not, or when it was
- * made for another project, epoch or member.
+ * Open a grant made for this member, to its key's bytes. The caller wipes
+ * them. Throws when it was not made for this member, or was made for another
+ * project, epoch or member.
+ *
+ * @param {{ epoch: number, to: string, envelope: any }} grant from `readGrant`
+ * @param {{ privateKey: CryptoKey }} agreementKey this member's
+ * @param {{ address: string }} where
+ * @returns {Promise<Uint8Array>} the project key of the grant's epoch, 32 bytes
+ */
+export async function openGrantBytes({ epoch, to, envelope }, agreementKey, { address }) {
+	const raw = await openSealed(envelope, agreementKey.privateKey, grantPlace(address, epoch, to));
+	if (raw.length !== KEY_BYTES) {
+		raw.fill(0);
+		throw new TypeError(`A project key is ${KEY_BYTES} bytes.`);
+	}
+	return raw;
+}
+
+/**
+ * Open a grant made for this member, to a key that cannot be exported.
  *
  * @param {{ epoch: number, to: string, envelope: any }} grant from `readGrant`
  * @param {{ privateKey: CryptoKey }} agreementKey this member's
  * @param {{ address: string }} where
  * @returns {Promise<CryptoKey>} the project key of the grant's epoch
  */
-export async function openGrant({ epoch, to, envelope }, agreementKey, { address }) {
-	const raw = await openSealed(envelope, agreementKey.privateKey, grantPlace(address, epoch, to));
+export async function openGrant(grant, agreementKey, where) {
+	const raw = await openGrantBytes(grant, agreementKey, where);
 	try {
 		return await importProjectKey(raw);
 	} finally {

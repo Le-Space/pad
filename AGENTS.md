@@ -164,7 +164,7 @@ which must print 3.
 ## Private projects
 
 - **Sealing goes through one seam, the codec** (`src/lib/project/codec.js`).
-  `openProject` takes `codecFor(address)`; an open project's codec passes
+  `openProject` takes `codecFor(address, { signedByCreator })`; an open project's codec passes
   entries as they are, a private project's is its key ring
   (`src/lib/private/key-ring.js`). `decode` answers `HANDLED` for what is no
   entry (a grant), `WAITING` for a sealed entry whose key has not arrived, and
@@ -174,10 +174,26 @@ which must print 3.
 - **The formats are versioned and bound** (`src/lib/private/sealing.js`). A
   sealed entry is `{ v: 1, sealed: { epoch, iv, ct } }`, AES-GCM over the
   entry's dag-cbor, with the database's id and the epoch as additional data. A
-  grant is `{ v: 1, grant: { epoch, to, envelope } }`, the envelope the
-  provider's `sealFor` (`./vault/handover`, X-Wing, `v: 2`), its slot the
-  database, epoch and DID. Change a format, change its version and its
-  `info`/label strings.
+  grant is `{ v: 1, grant: { epoch, to, envelope, publicKey } }`, the envelope
+  the provider's `sealFor` (`./vault/handover`, X-Wing, `v: 2`), its slot the
+  database, epoch and DID; `publicKey` is the member's agreement key, kept for
+  sealing a later epoch to them (grants from step 1 have none). Change a
+  format, change its version and its `info`/label strings.
+- **Only the creator's grants count.** Members are writers, so a member could
+  append a grant with a key of their own choosing. The key ring skips every
+  grant not signed by an admin of the access controller (`signedByCreator`).
+  The admin set is the controller database's own write list, fixed when the
+  project is made; nothing grants `admin`.
+- **Members get in by request, live only** (`src/lib/private/access-request.js`,
+  `requests.js`; decided for milestone 4). The asking page publishes a signed
+  request — DID, name, public agreement key, its identity document — on
+  `pad/requests/v1/<db id>`, at once, when a subscriber appears, and every 5 s
+  until its key arrives. Only the creator's session subscribes. Letting in is
+  `grant('write', did)` first, then a grant sealed to the request's key, made
+  from the bytes of the creator's own grant (`withKeyBytes`), which are wiped
+  afterwards. Do not store requests: the relay holds nothing of them by
+  decision. A member's write that lands before its permission is retried
+  every 2 s by the writer, like any refused write.
 - **The PRF output is read once, by the app**, right after the passkey is
   created or found (`prfOutputOf` in `src/lib/identity/passkey.js`), and handed
   to the provider (`prfOutput`) and to the session, which derives the
