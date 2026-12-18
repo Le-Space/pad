@@ -15,7 +15,8 @@ holding the text.
 **Everything written into an open project is public and editable by anyone
 who has or guesses its three words.** A private project is sealed; losing its
 passkey loses it. What that means, and what each milestone changes:
-[docs/threat-model.md](docs/threat-model.md).
+[docs/threat-model.md](docs/threat-model.md). Short answers to common questions:
+[docs/faq.md](docs/faq.md).
 
 ## Milestones
 

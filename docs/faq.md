@@ -1,0 +1,137 @@
+# Questions and answers
+
+Short answers to what people ask about pad. The precise version, with what
+each protection does and does not cover, is
+[the threat model](threat-model.md). Where the two disagree, the threat model
+is right and this page has a bug.
+
+## Projects
+
+### Where is my text stored?
+
+In the project's log: in the browsers that have the project open, in the
+browsers that chose to keep it, and on the relay, which keeps a copy so that a
+device that comes later still finds it. There is no other server.
+
+### What is the difference between an open and a private project?
+
+An **open project** is named by three words, like `coral-valle-mar`. Anyone
+who has the words, or guesses them, reads every sheet with its whole history
+and can write. Nothing in it is encrypted. Treat it like a public notice board.
+
+A **private project** is named by its address (`#db=zdpu…`). Everything in it
+is encrypted in your browser before it leaves. Its members read and write; the
+relay, and anyone else who has the link, get ciphertext.
+
+### What can the relay, or someone with the link, see of a private project?
+
+That it exists, which passkeys write in it, when, how often and roughly how
+much. Not the text, not the sheet titles, not the names people write under.
+
+### Can I take something back once it is written?
+
+No. Every save stays in the log as a version. You can restore an older
+version, which adds a new entry; the one you restored away from stays.
+
+## Passkeys
+
+### Why do I need a passkey?
+
+Without one you write as "anonymous", with a key your browser made up. With a
+passkey every version says whose passkey signed it, and each author's text has
+their colour. A private project needs one, because its key is handed to a
+passkey.
+
+### What is PRF, and why does a private project need it?
+
+PRF lets a passkey give the page a secret that is the same every time, without
+storing it anywhere. pad derives two keys from it: the one you sign with, and
+the one that opens your copy of a private project's key. Because nothing is
+stored, a copy of your browser profile holds no key.
+
+Not every passkey manager can do PRF. pad tells you on the start card, before
+anything is signed, and open projects still work with such a passkey.
+
+### How often does my device ask?
+
+| What                                  | Times |
+| ------------------------------------- | ----- |
+| Creating a passkey                    | 3     |
+| Coming back, the browser kept it      | 1     |
+| Coming back, the browser kept nothing | 3     |
+| Asking to join, letting someone in    | 0     |
+
+The key a passkey gives is never stored, so it asks again after every reload.
+
+### What happens if I lose my passkey?
+
+You lose every private project it was the only key to. Its key is sealed to
+that passkey and nothing else, and there is no recovery. Keep anything you
+cannot lose somewhere else as well. Open projects you can still read, as
+anyone can.
+
+### Does a passkey made on pad.le-space.de work elsewhere?
+
+No. A passkey belongs to the address it was made on.
+
+## Members
+
+### How do I join a private project?
+
+Open its link, start with a passkey that has PRF, and choose "Ask to be let
+in". The creator sees your request, with your name and a code, and lets you in
+with one click. From then on your passkey opens the project, on any device,
+whether the creator is online or not.
+
+### Why do I have to keep the page open after asking?
+
+A request is not stored anywhere, not even on the relay. It goes straight from
+your browser to the creator's, and only while both of you have the project
+open. Your page repeats it every few seconds until you are let in.
+
+### What is the code for?
+
+Anyone with the link can ask, under any name. Your code is the end of your
+passkey's identifier, and the creator sees the same code beside your request.
+Tell it to them over another channel (a call, a chat) so that they know the
+request is really yours.
+
+### Can a member let others in?
+
+No. Only the creator can. A member who tries to hand out a key of their own is
+ignored by everyone else's browser.
+
+### Can I remove a member?
+
+Not yet. That is the next step of milestone 4: removing a member and starting
+a new key, which they do not get. Until then, whoever was let in keeps the key.
+
+## Safety
+
+### Is pad end-to-end encrypted?
+
+A private project is: entries are sealed with AES-256-GCM in the browser, and
+the project key reaches each member sealed to that member's passkey. An open
+project is not encrypted at all. In both, who writes and when stays visible.
+
+### Is it safe against quantum computers?
+
+The key hand-over is: it uses X-Wing, which combines ML-KEM-768 with X25519
+and holds if either one does. The entries themselves use AES-256. The
+signatures that say who wrote what are made with your passkey's P-256 key,
+which is not quantum-safe: a future attacker could forge who wrote something,
+but not read a private project.
+
+### Has pad been audited?
+
+No. It is an experimental project with no formal audit. Report weaknesses
+privately to security@le-space.de.
+
+### Can I sign in with Nostr?
+
+Not yet. A Nostr identity provider for OrbitDB exists
+([`@le-space/orbitdb-identity-provider-nostr`](https://github.com/Le-Space/orbitdb-identity-provider-nostr)).
+Before pad can offer it, the relay has to learn the new identity type, then
+every pad browser, and only then does the start card show "Use my Nostr key"
+to browsers with an extension. Open projects come first; private projects for
+Nostr users later.
