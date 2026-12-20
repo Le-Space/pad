@@ -11,10 +11,11 @@
 	 *   project: Awaited<ReturnType<typeof import('$lib/project/project.js').openProject>>,
 	 *   sheet: string,
 	 *   changes: number,
-	 *   onClose: () => void
+	 *   onClose: () => void,
+	 *   readOnly?: boolean
 	 * }}
 	 */
-	let { project, sheet, changes, onClose } = $props();
+	let { project, sheet, changes, onClose, readOnly = false } = $props();
 
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -28,6 +29,8 @@
 		return project.versions(sheet);
 	});
 	const stated = $derived(new Map(versions.map((version) => [version.hash, version.at])));
+	/** The project this sheet was carried over from, if it was (milestone 4, step 3). */
+	const carriedFrom = $derived(versions.find((version) => version.carried)?.carried ?? null);
 
 	/** @type {string | null} */
 	let chosen = $state(null);
@@ -105,6 +108,13 @@
 		</button>
 	</div>
 
+	{#if carriedFrom}
+		<p class="mt-2 text-sm" data-testid="history-earlier">
+			This sheet was carried over when a member was removed. Its versions before that are in
+			<a class="text-link underline" href={`#db=${carriedFrom}`}>the earlier project</a>.
+		</p>
+	{/if}
+
 	<div class="mt-3 grid gap-4 md:grid-cols-[18rem_1fr]">
 		<ol class="max-h-[60vh] overflow-y-auto rounded-md border border-border">
 			{#each versions.slice(0, shown) as version (version.hash)}
@@ -128,6 +138,11 @@
 										: 'an earlier version'}
 								</span>
 							{/if}
+							{#if version.carried}
+								<span data-testid="version-carried" data-carried={version.carried}>
+									· carried over when a member was removed
+								</span>
+							{/if}
 						</span>
 					</button>
 				</li>
@@ -147,19 +162,25 @@
 
 		<div class="min-w-0">
 			{#if preview}
-				<div class="flex flex-wrap items-center gap-3">
-					<button
-						class="rounded-md bg-heading px-3 py-1.5 text-sm font-semibold text-bg disabled:opacity-60"
-						onclick={restore}
-						disabled={busy}
-						data-testid="version-restore"
-					>
-						{busy ? 'Restoring…' : 'Restore this version'}
-					</button>
-					<p class="text-sm">
-						Restoring adds a version and removes none. The title stays as it is.
+				{#if readOnly}
+					<p class="text-sm" data-testid="version-read-only">
+						This project moved, so nothing is restored here. Its versions stay readable.
 					</p>
-				</div>
+				{:else}
+					<div class="flex flex-wrap items-center gap-3">
+						<button
+							class="rounded-md bg-heading px-3 py-1.5 text-sm font-semibold text-bg disabled:opacity-60"
+							onclick={restore}
+							disabled={busy}
+							data-testid="version-restore"
+						>
+							{busy ? 'Restoring…' : 'Restore this version'}
+						</button>
+						<p class="text-sm">
+							Restoring adds a version and removes none. The title stays as it is.
+						</p>
+					</div>
+				{/if}
 				{#if preview.missing > 0}
 					<p class="mt-2 text-sm text-alert" role="alert" data-testid="version-incomplete">
 						This browser does not hold everything this version rests on, so some text may be missing

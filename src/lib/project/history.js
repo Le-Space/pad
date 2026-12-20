@@ -19,6 +19,7 @@
  * @property {string} author the identity that signed the entry: the hash of its document
  * @property {string | null} restores the version its author says it restores
  * @property {string | null} name the name its author gives, if any
+ * @property {string | null} [carried] the project the creator carried this sheet over from, when a member was removed
  */
 
 /**

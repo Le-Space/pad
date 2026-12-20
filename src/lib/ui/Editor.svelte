@@ -25,7 +25,8 @@
 	 *   colours?: () => import('$lib/project/colour-ranges.js').ColourRange[],
 	 *   names?: () => Map<string, string>,
 	 *   showColours?: boolean,
-	 *   changes?: number
+	 *   changes?: number,
+	 *   readOnly?: boolean
 	 * }}
 	 */
 	let {
@@ -34,7 +35,8 @@
 		colours = () => [],
 		names = () => new Map(),
 		showColours = false,
-		changes = 0
+		changes = 0,
+		readOnly = false
 	} = $props();
 
 	/** @type {HTMLDivElement} */
@@ -130,6 +132,9 @@
 					EditorView.lineWrapping,
 					placeholder('Write here.'),
 					notTooMuchAtOnce,
+					// A project that moved is read, not written (milestone 4, step 3).
+					EditorState.readOnly.of(readOnly),
+					EditorView.editable.of(!readOnly),
 					yCollab(text, null),
 					colourField,
 					EditorView.contentAttributes.of({

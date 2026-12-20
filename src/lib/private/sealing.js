@@ -221,15 +221,32 @@ export function readGrant(value) {
 	) {
 		return null;
 	}
+	const checked = readEnvelope(envelope);
+	if (!checked) return null;
+	return { epoch, to, envelope: checked, publicKey };
+}
+
+/**
+ * A hand-over envelope as the provider writes it, or null for anything else.
+ *
+ * @param {unknown} envelope
+ * @returns {{ v: 2, kem: 'x-wing', enc: string, ct: string } | null}
+ */
+export function readEnvelope(envelope) {
 	if (envelope == null || typeof envelope !== 'object') return null;
-	const { v: version, kem, enc, ct } = envelope;
+	const { v: version, kem, enc, ct } = /** @type {Record<string, unknown>} */ (envelope);
 	if (version !== 2 || kem !== 'x-wing') return null;
 	for (const field of [enc, ct]) {
 		if (typeof field !== 'string' || field.length > MAX_ENVELOPE_CHARS || !BASE64URL.test(field)) {
 			return null;
 		}
 	}
-	return { epoch, to, envelope: { v: 2, kem: 'x-wing', enc, ct }, publicKey };
+	return { v: 2, kem: 'x-wing', enc: /** @type {string} */ (enc), ct: /** @type {string} */ (ct) };
+}
+
+/** Whether a string is a DID as grants and requests name one. @param {unknown} value */
+export function isDid(value) {
+	return typeof value === 'string' && DID.test(value);
 }
 
 /**

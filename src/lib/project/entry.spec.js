@@ -10,6 +10,7 @@ import {
 
 const update = new Uint8Array([1, 2, 3]);
 const VERSION = 'zdpuAvHy8zGK2ZjswigB4SZKhjx4US9Ed1VwbisaFd2tRyDmp';
+const EARLIER_PROJECT = 'zdpuAoFkC5QhuWmNNnszhYpYYq3rWmcEcjqn9ZR9HjAYuUXoU';
 
 describe('an entry', () => {
 	it('is read back as it was made', () => {
@@ -20,7 +21,8 @@ describe('an entry', () => {
 			update,
 			at: 1765700000000,
 			restores: null,
-			name: null
+			name: null,
+			carried: null
 		});
 	});
 
@@ -66,10 +68,23 @@ describe('an entry', () => {
 				update,
 				at: 1,
 				restores: null,
-				name: null
+				name: null,
+				carried: null
 			});
 		}
 	);
+
+	it('names the project it carries a sheet over from, and nothing else there', () => {
+		const entry = makeEntry('k3x9p2mwq1', update, 1, { carried: EARLIER_PROJECT });
+		expect(entry.carried).toBe(EARLIER_PROJECT);
+		expect(readEntry(entry)?.carried).toBe(EARLIER_PROJECT);
+		expect('carried' in makeEntry('k3x9p2mwq1', update, 1)).toBe(false);
+		expect(() => makeEntry('k3x9p2mwq1', update, 1, { carried: 'elsewhere' })).toThrow(TypeError);
+		// Written by hand: read past, and the update still read.
+		expect(
+			readEntry({ ...makeEntry('k3x9p2mwq1', update, 1), carried: 'elsewhere' })
+		).toMatchObject({ carried: null, update });
+	});
 
 	it('cannot be made larger than a reader accepts', () => {
 		expect(() => makeEntry('k3x9p2mwq1', new Uint8Array(MAX_UPDATE_BYTES + 1))).toThrow(RangeError);

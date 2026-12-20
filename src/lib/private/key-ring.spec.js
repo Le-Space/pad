@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createKeyRing } from './key-ring.js';
 import { makeGrant, newProjectKey, ownAgreementKey, seal } from './sealing.js';
+import { makeMoved } from './moved.js';
 import { makeEntry } from '../project/entry.js';
 import { HANDLED, WAITING } from '../project/codec.js';
 
 const ADDRESS = '/orbitdb/zdpuAoFkC5QhuWmNNnszhYpYYq3rWmcEcjqn9ZR9HjAYuUXoU';
+const NEW_PROJECT = 'zdpuB1Lr6VfrgSHrKpVB8yQLXX5GAzxCK8P2nwdQqLB4uRqZu';
 const ALICE = 'did:key:zDnaeAliceAliceAliceAliceAliceAliceAliceAlice';
 const BOB = 'did:key:zDnaeBobBobBobBobBobBobBobBobBobBobBobBobBob';
+const CAROL = 'did:key:zDnaeCarolCarolCarolCarolCarolCarolCarolCarol';
 
 /** The log entry a value came in: here, only who signed it matters. */
 const CREATOR_ENTRY = { identity: 'creator' };
@@ -130,6 +133,27 @@ describe('a private project’s keys in one browser', () => {
 		expect(ring.hasGrant(BOB)).toBe(true);
 	});
 
+	it('list the members with the key each grant was sealed to, and no grant a member wrote', async () => {
+		const { agreement, grant } = await aliceProject();
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const carol = await ownAgreementKey(new Uint8Array(32).fill(3));
+		const ring = ringFor({ did: ALICE, agreementKey: agreement });
+		expect(ring.members()).toEqual([]);
+		await ring.decode(grant, CREATOR_ENTRY);
+
+		const to = (/** @type {string} */ did, /** @type {Uint8Array} */ publicKey) =>
+			ring.withKeyBytes((raw, epoch) =>
+				makeGrant(raw, { address: ADDRESS, epoch, to: did, publicKey })
+			);
+		await ring.decode(await to(BOB, bob.publicKey), CREATOR_ENTRY);
+		await ring.decode(await to(CAROL, carol.publicKey), MEMBER_ENTRY);
+
+		expect(ring.members()).toEqual([
+			{ did: ALICE, publicKey: agreement.publicKey },
+			{ did: BOB, publicKey: bob.publicKey }
+		]);
+	});
+
 	it('let the creator seal its key to a newcomer, who then reads what the creator wrote', async () => {
 		const { agreement, grant, sealed } = await aliceProject();
 		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
@@ -177,5 +201,30 @@ describe('a private project’s keys in one browser', () => {
 		const ring = ringFor({ did: BOB, agreementKey: bob });
 
 		await expect(ring.withKeyBytes(async () => null)).rejects.toThrow(/no grant/);
+	});
+
+	it('learn where the project moved from the creator’s hint, and only from the creator’s', async () => {
+		const { agreement } = await aliceProject();
+		const bob = await ownAgreementKey(new Uint8Array(32).fill(2));
+		const hint = (/** @type {number} */ at) =>
+			makeMoved(NEW_PROJECT, [{ did: BOB, publicKey: bob.publicKey }], { address: ADDRESS, at });
+		const bobs = ringFor({ did: BOB, agreementKey: bob });
+		const alices = ringFor({ did: ALICE, agreementKey: agreement });
+		let told = 0;
+		bobs.onMoved(() => (told += 1));
+
+		expect(await bobs.decode(await hint(2), MEMBER_ENTRY)).toBe(HANDLED);
+		expect(bobs.moved).toBeNull();
+
+		expect(await bobs.decode(await hint(2), CREATOR_ENTRY)).toBe(HANDLED);
+		expect(bobs.moved).toEqual({ at: 2, to: NEW_PROJECT });
+		expect(told).toBe(1);
+		// An older hint changes nothing.
+		await bobs.decode(await hint(1), CREATOR_ENTRY);
+		expect(told).toBe(1);
+
+		// Not sealed for Alice here: moved, and she does not learn where.
+		await alices.decode(await hint(2), CREATOR_ENTRY);
+		expect(alices.moved).toEqual({ at: 2, to: null });
 	});
 });

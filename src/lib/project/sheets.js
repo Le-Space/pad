@@ -211,6 +211,32 @@ export function stateFrom(updates) {
 	return state;
 }
 
+/**
+ * The updates that make a new document hold a title and a text: what a sheet
+ * carried over from another project is written as (milestone 4, step 3).
+ *
+ * From a document of its own, under a client ID nothing else writes under, so
+ * that what is typed into the sheet later is told apart from what was carried.
+ * In pieces no longer than the editor accepts, so that each fits an entry.
+ *
+ * @param {{ title: string, text: string }} state
+ * @returns {Uint8Array[]}
+ */
+export function updatesFor({ title, text }) {
+	const doc = new Y.Doc();
+	/** @type {Uint8Array[]} */
+	const updates = [];
+	doc.on('update', (/** @type {Uint8Array} */ update) => updates.push(update));
+	doc.transact(() => doc.getMap(META).set(TITLE, cleanTitle(title)));
+	let at = 0;
+	for (const piece of stepsTo('', text, MAX_INSERT_CHARS)?.inserts ?? []) {
+		doc.transact(() => doc.getText(TEXT).insert(at, piece));
+		at += piece.length;
+	}
+	doc.destroy();
+	return updates;
+}
+
 /** @param {string} title */
 function cleanTitle(title) {
 	return String(title).replace(/\s+/gu, ' ').trim().slice(0, MAX_TITLE_CHARS);

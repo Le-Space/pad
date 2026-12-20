@@ -21,7 +21,7 @@ import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
 import { isPasskeyIdentity } from '../identity/author.js';
 import { createAuthorship } from './authorship.js';
-import { createSheets, stateFrom } from './sheets.js';
+import { createSheets, stateFrom, updatesFor } from './sheets.js';
 
 /**
  * The database name a project's three words stand for. The address follows
@@ -222,7 +222,11 @@ export async function openProject(
 			return;
 		}
 		const signer = String(entry.identity ?? '');
-		authorship.record(value.sheet, value.update, signer);
+		// Carried over by the creator when a member was removed: the creator's
+		// signature, the text of many. Whose it was stays in the project it came
+		// from; here it is nobody's, and gets no colour.
+		const carried = value.carried && (await signedByCreator(entry)) ? value.carried : null;
+		if (!carried) authorship.record(value.sheet, value.update, signer);
 		// Read who signed it now, so that the colours do not wait for somebody
 		// to open the versions.
 		void author(signer);
@@ -234,7 +238,8 @@ export async function openProject(
 			clockId: String(entry.clock?.id ?? ''),
 			author: String(entry.identity ?? ''),
 			restores: value.restores,
-			name: value.name
+			name: value.name,
+			carried
 		});
 		versions.sorted = false;
 		history.set(value.sheet, versions);
@@ -335,11 +340,7 @@ export async function openProject(
 		writing += 1;
 		writes = writes
 			.then(async () => {
-				// Its failure is reported, and holds up no entry.
-				firstWrite ??= Promise.resolve()
-					.then(() => beforeFirstWrite?.())
-					.catch(onError);
-				await firstWrite;
+				await beforeFirst();
 				for (const update of inEntrySizedPieces(waiting.updates)) {
 					await db.add(
 						await codec.encode(
@@ -365,6 +366,15 @@ export async function openProject(
 				onChange?.();
 			});
 		return writes;
+	}
+
+	/** Awaited before this browser's first entry, once, whichever writes it. */
+	function beforeFirst() {
+		// Its failure is reported, and holds up no entry.
+		firstWrite ??= Promise.resolve()
+			.then(() => beforeFirstWrite?.())
+			.catch(onError);
+		return firstWrite;
 	}
 
 	/** Write everything that is waiting, now. */
@@ -441,6 +451,46 @@ export async function openProject(
 		if (waiting) waiting.restores = hash;
 		await write(sheet);
 		return true;
+	}
+
+	// --- Moving (milestone 4, step 3) --------------------------------------
+
+	/**
+	 * Every sheet as it stands: its id, title and text. What a move carries.
+	 *
+	 * @returns {Promise<{ id: string, title: string, text: string }[]>}
+	 */
+	async function snapshot() {
+		await settled();
+		return sheets.list().map(({ id, title }) => ({
+			id,
+			title,
+			text: sheets.get(id)?.text.toString() ?? ''
+		}));
+	}
+
+	/**
+	 * Carry sheets over from the project this one moved from: each under its
+	 * own id, with its title and text as they stood, in entries that name where
+	 * they came from. The versions before stay in that project.
+	 *
+	 * @param {{ id: string, title: string, text: string }[]} carried from `snapshot`
+	 * @param {string} from the project they come from, its address
+	 */
+	async function carryIn(carried, from) {
+		if (closed) throw new Error('This project is closed.');
+		const origin = String(from).split('/').filter(Boolean).pop();
+		await beforeFirst();
+		// One sheet after another, each stating a later time than the last: the
+		// list keeps the order it had.
+		let at = 0;
+		for (const sheet of carried) {
+			at = Math.max(Date.now(), at + 1);
+			for (const update of inEntrySizedPieces(updatesFor(sheet))) {
+				await db.add(await codec.encode(makeEntry(sheet.id, update, at, { carried: origin })));
+			}
+		}
+		await reading;
 	}
 
 	// --- Sheets -----------------------------------------------------------
@@ -571,6 +621,8 @@ export async function openProject(
 		},
 		sheets,
 		addSheet,
+		snapshot,
+		carryIn,
 		versions,
 		author,
 		ownerOf,

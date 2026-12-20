@@ -4,12 +4,12 @@ Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
 over libp2p, with Yjs merging what two people type at once, and no server
 holding the text.
 
-> **Status: milestone 4, step 2.** A project with several sheets behind a
+> **Status: milestone 4.** A project with several sheets behind a
 > link, two browsers writing on it together, every save a version that can be
 > looked at and restored, and a passkey to write with: every version says whose
 > passkey signed it, and each author's text has their colour. A private project
-> is sealed, and its creator lets members in on request. Removing a member and
-> the archive are still to come. Every push to `main` is tested, published to Aleph IPFS and linked
+> is sealed, and its creator lets members in on request and removes them, which
+> moves the project to a new key. The archive is still to come. Every push to `main` is tested, published to Aleph IPFS and linked
 > to <https://pad.le-space.de>.
 
 **Everything written into an open project is public and editable by anyone

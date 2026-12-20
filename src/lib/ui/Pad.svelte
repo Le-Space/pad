@@ -14,10 +14,11 @@
 	 * @type {{
 	 *   session: Awaited<ReturnType<typeof import('$lib/session.js').openSession>>,
 	 *   changes: number,
-	 *   wanted: string | null
+	 *   wanted: string | null,
+	 *   onMoved?: (next: any, sheet: string | null) => void
 	 * }}
 	 */
-	let { session, changes, wanted } = $props();
+	let { session, changes, wanted, onMoved } = $props();
 
 	const project = session.project;
 
@@ -70,6 +71,55 @@
 			letInFailed = did;
 		}
 	}
+	// --- Members, and removing one (milestone 4, step 3) ------------------
+
+	/** Whether the creator moved this project, and where to for this browser. */
+	const moved = $derived.by(() => {
+		void changes;
+		return session.moved();
+	});
+	let following = $state(false);
+	let followFailed = $state(false);
+	async function follow() {
+		following = true;
+		followFailed = false;
+		try {
+			onMoved?.(await session.follow(), activeId);
+		} catch (error) {
+			console.error(error);
+			followFailed = true;
+		} finally {
+			following = false;
+		}
+	}
+
+	/** Whether the creator has the list of members open. */
+	let showMembers = $state(false);
+	const members = $derived.by(() => {
+		void changes;
+		return showMembers ? session.members() : [];
+	});
+	/** The member whose removal waits for a second click. @type {string | null} */
+	let removing = $state(null);
+	let moving = $state(false);
+	let removeFailed = $state(false);
+
+	/** @param {string} did */
+	async function remove(did) {
+		moving = true;
+		removeFailed = false;
+		try {
+			const next = await session.remove(did);
+			onMoved?.(next, activeId);
+		} catch (error) {
+			console.error(error);
+			removeFailed = true;
+		} finally {
+			moving = false;
+			removing = null;
+		}
+	}
+
 	/** What a link to this project names besides the sheet. */
 	const target = { words: project.words, address: project.address };
 
@@ -195,6 +245,16 @@
 		>
 			{copied ? 'Copied' : 'Copy link'}
 		</button>
+		{#if session.creator && !moved}
+			<button
+				class="rounded-md border border-border bg-surface px-3 py-1 text-sm text-heading"
+				aria-pressed={showMembers}
+				onclick={() => (showMembers = !showMembers)}
+				data-testid="members-open"
+			>
+				Members
+			</button>
+		{/if}
 		<p class="text-sm text-faint" data-testid="me" data-did={session.me.did ?? ''}>
 			Writing as <Author did={session.me.did} name={session.me.name} />
 		</p>
@@ -214,6 +274,110 @@
 			</span>
 		</p>
 	</header>
+
+	{#if moved}
+		<section
+			class="mb-3 rounded-xl border border-heading bg-surface p-4"
+			aria-labelledby="moved-title"
+			data-testid="moved"
+			data-follows={moved.to !== null}
+		>
+			{#if moved.to}
+				<h2 id="moved-title" class="font-semibold text-heading">This project has moved</h2>
+				<p class="mt-1 text-sm">
+					Its creator removed a member, and the project moved to a new link with a new key. Every
+					sheet came along as it stood then, and so did you. What is here stays readable, older
+					versions included, and nothing more is written here.
+				</p>
+				<button
+					class="mt-3 rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading"
+					disabled={following}
+					onclick={follow}
+					data-testid="moved-follow"
+				>
+					{following ? 'Opening…' : 'Go to the new project'}
+				</button>
+				{#if followFailed}
+					<p class="mt-2 text-sm text-alert" role="alert">That did not work. Try again.</p>
+				{/if}
+			{:else}
+				<h2 id="moved-title" class="font-semibold text-heading">
+					Its creator has closed this project
+				</h2>
+				<p class="mt-1 text-sm" data-testid="moved-closed">
+					What was written until then stays readable here, and nothing more is written here.
+				</p>
+			{/if}
+		</section>
+	{/if}
+
+	{#if session.creator && showMembers && !moved}
+		<section
+			class="mb-3 rounded-xl border border-border bg-surface p-4"
+			aria-labelledby="members-title"
+			data-testid="members"
+		>
+			<h2 id="members-title" class="font-semibold text-heading">Members</h2>
+			{#if members.length === 0}
+				<p class="mt-1 text-sm" data-testid="members-none">
+					Nobody else is a member yet. Whoever opens the link can ask to be let in.
+				</p>
+			{:else}
+				<ul class="mt-3 flex flex-col gap-2">
+					{#each members as member (member.did)}
+						<li
+							class="flex flex-wrap items-center gap-x-3 gap-y-1"
+							data-testid="member"
+							data-did={member.did}
+						>
+							<span class="text-heading" data-testid="member-name"
+								>{member.name ?? 'No name given'}</span
+							>
+							<span class="font-mono text-sm text-heading" title={member.did}>{member.code}</span>
+							{#if removing === member.did}
+								<span class="w-full text-sm" data-testid="remove-explained">
+									Removing {member.name ?? 'them'} moves this project to a new link with a new key: every
+									sheet as it stands now, and the other members, without asking again.
+									{member.name ?? 'They'} keep what they could read until now and get no key to the new
+									project. The versions before stay here.
+								</span>
+								<button
+									class="rounded-md border border-heading bg-surface px-3 py-1 text-sm font-semibold text-heading"
+									disabled={moving}
+									onclick={() => remove(member.did)}
+									data-testid="remove-confirm"
+								>
+									{moving ? 'Moving…' : 'Remove and move'}
+								</button>
+								<button
+									class="px-2 py-1 text-sm text-link underline"
+									disabled={moving}
+									onclick={() => (removing = null)}
+									data-testid="remove-cancel"
+								>
+									Cancel
+								</button>
+							{:else}
+								<button
+									class="px-2 py-1 text-sm text-link underline"
+									disabled={moving}
+									onclick={() => (removing = member.did)}
+									data-testid="member-remove"
+								>
+									Remove
+								</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if removeFailed}
+					<p class="mt-2 text-sm text-alert" role="alert">
+						The move did not work, and this project is unchanged. Try again.
+					</p>
+				{/if}
+			{/if}
+		</section>
+	{/if}
 
 	{#if session.creator && requests.length > 0}
 		<section
@@ -276,7 +440,11 @@
 				Everything in it is sealed: only its members read and write. What reaches this browser stays
 				ciphertext. Whoever created it can let you in.
 			</p>
-			{#if session.canAsk}
+			{#if moved}
+				<p class="mt-4 text-sm" data-testid="cannot-ask-moved">
+					Its creator has closed it, so there is nobody to ask.
+				</p>
+			{:else if session.canAsk}
 				{#if asking.asking}
 					<p class="mt-4 text-heading" data-testid="asked" data-creator-here={asking.creatorHere}>
 						{asking.creatorHere
@@ -343,7 +511,9 @@
 							: 'rounded-md border border-border px-3 py-1 text-sm text-text'}
 						aria-current={sheet.id === activeId ? 'page' : undefined}
 						onclick={() => choose(sheet.id)}
-						ondblclick={() => startRenaming(sheet)}
+						ondblclick={() => {
+							if (!moved) void startRenaming(sheet);
+						}}
 						data-testid="sheet-tab"
 						data-sheet={sheet.id}
 					>
@@ -351,21 +521,26 @@
 					</button>
 				{/if}
 			{/each}
-			<button
-				class="rounded-md border border-dashed border-border px-3 py-1 text-sm text-heading"
-				onclick={addSheet}
-				data-testid="add-sheet"
-			>
-				+ Sheet
-			</button>
-			{#if active && renaming !== active.id}
+			{#if !moved}
 				<button
-					class="px-2 py-1 text-sm text-link underline"
-					onclick={() => startRenaming({ id: active.id, title: project.sheets.titleOf(active.id) })}
-					data-testid="rename-sheet"
+					class="rounded-md border border-dashed border-border px-3 py-1 text-sm text-heading"
+					onclick={addSheet}
+					data-testid="add-sheet"
 				>
-					Rename
+					+ Sheet
 				</button>
+			{/if}
+			{#if active && renaming !== active.id}
+				{#if !moved}
+					<button
+						class="px-2 py-1 text-sm text-link underline"
+						onclick={() =>
+							startRenaming({ id: active.id, title: project.sheets.titleOf(active.id) })}
+						data-testid="rename-sheet"
+					>
+						Rename
+					</button>
+				{/if}
 				<button
 					class="px-2 py-1 text-sm text-link underline"
 					aria-pressed={inHistory}
@@ -391,11 +566,18 @@
 		<main class="mt-3 rounded-xl border border-border bg-surface">
 			{#if active && inHistory}
 				{#key active.id}
-					<History {project} sheet={active.id} {changes} onClose={() => (inHistory = false)} />
+					<History
+						{project}
+						sheet={active.id}
+						{changes}
+						readOnly={moved !== null}
+						onClose={() => (inHistory = false)}
+					/>
 				{/key}
 			{:else if active}
-				{#key active.id}
+				{#key `${active.id}${moved ? ':moved' : ''}`}
 					<Editor
+						readOnly={moved !== null}
 						text={active.text}
 						{onRefused}
 						colours={coloursOfActive}
