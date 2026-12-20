@@ -16,6 +16,7 @@ import { IPFSAccessController, OrbitDBAccessController, useAccessController } fr
 import * as Y from 'yjs';
 import { HANDLED, WAITING, plainCodec } from './codec.js';
 import { accessControllerKeepingLogsInMemory } from '../storage/keep-logs-in-memory.js';
+import { waitingForTheWriteSet } from './write-set.js';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
 import { isPasskeyIdentity } from '../identity/author.js';
@@ -46,14 +47,15 @@ function privateDatabaseName() {
 
 /**
  * OrbitDB's own access controller, with its write set's database following
- * the storage choice. Registered under OrbitDB's type, because a database
+ * the storage choice, and a refusal that waits for the write set to arrive
+ * (`write-set.js`). Registered under OrbitDB's type, because a database
  * opened by its address builds its controller from the registry by type, not
  * from what the caller passes (`orbitdb.js`, `open`).
  *
  * @param {{ write?: string[] }} [options]
  */
 const PrivateAccessController = (options) =>
-	accessControllerKeepingLogsInMemory(OrbitDBAccessController(options));
+	waitingForTheWriteSet(accessControllerKeepingLogsInMemory(OrbitDBAccessController(options)));
 PrivateAccessController.type = 'orbitdb';
 let privateControllerRegistered = false;
 
