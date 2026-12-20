@@ -1,15 +1,36 @@
-import { EventEmitter } from 'events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitingForTheWriteSet } from './write-set.js';
 
 const SETTLE = 1_000;
 
 /**
+ * The part of an EventEmitter the controller is used through. Kept here so the
+ * spec needs no `events` polyfill: Vite would optimise it in the middle of a
+ * cold run and reload another spec file.
+ */
+function emitter() {
+	/** @type {Map<string, Set<Function>>} */
+	const listeners = new Map();
+	const of = (/** @type {string} */ name) => {
+		if (!listeners.has(name)) listeners.set(name, new Set());
+		return /** @type {Set<Function>} */ (listeners.get(name));
+	};
+	return {
+		on: (/** @type {string} */ name, /** @type {Function} */ listener) => of(name).add(listener),
+		removeListener: (/** @type {string} */ name, /** @type {Function} */ listener) =>
+			of(name).delete(listener),
+		emit: (/** @type {string} */ name, /** @type {unknown} */ value) =>
+			[...of(name)].forEach((listener) => listener(value)),
+		listenerCount: (/** @type {string} */ name) => of(name).size
+	};
+}
+
+/**
  * A controller whose write set is whatever the test says, with OrbitDB's
  * `update` event on it.
  */
 function fakeController() {
-	const events = new EventEmitter();
+	const events = emitter();
 	const writers = new Set(['creator']);
 	let closed = false;
 	// eslint-disable-next-line no-unused-vars -- OrbitDB passes its arguments; the fake needs none.
