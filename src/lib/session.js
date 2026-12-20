@@ -29,6 +29,7 @@ import { makeEntry } from './project/entry.js';
 import { plainCodec } from './project/codec.js';
 import { createKeyRing } from './private/key-ring.js';
 import { makeGrant, newProjectKey, ownAgreementKey } from './private/sealing.js';
+import { makeMoved } from './private/moved.js';
 import { PrivateProjectNeedsPrf } from './private/needs-prf.js';
 import { accessCode, makeRequest, readRequest, requestTopic } from './private/access-request.js';
 import { hearRequests, keepAsking } from './private/requests.js';
@@ -83,6 +84,40 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		await stopNode();
 		throw new PrivateProjectNeedsPrf();
 	}
+	const session = await attach(
+		{ node, identity, carried, me, agreementKey, onChange, names: new Map() },
+		target
+	);
+	installTestHook(session);
+	return session;
+}
+
+/**
+ * What a session keeps from one project to the next: the node, who this
+ * browser is, and the keys its passkey gave. A move (step 3) opens the next
+ * project with them, so it costs no prompt.
+ *
+ * @typedef {{
+ *   node: any,
+ *   identity: any,
+ *   carried: ReturnType<typeof createCarriedDocuments>,
+ *   me: { did: string | null, name: string | null },
+ *   agreementKey: { publicKey: Uint8Array, privateKey: CryptoKey } | null,
+ *   onChange?: () => void,
+ *   names: Map<string, string>
+ * }} Base the last item: the names members gave when they asked, by DID, for
+ *   the list of members; kept in this tab only, and across a move
+ */
+
+/**
+ * One project, opened on a node that runs, and everything this browser does
+ * in it.
+ *
+ * @param {Base} base
+ * @param {SessionTarget} target
+ */
+async function attach(base, target) {
+	const { node, identity, carried, me, agreementKey, onChange, names: askedAs } = base;
 	/** @type {import('./private/key-ring.js').KeyRing | null} */
 	let ring = null;
 	const pubsub = node.libp2p.services.pubsub;
@@ -161,10 +196,33 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		asking?.stop();
 		onChange?.();
 	});
+	// A project that moved lets nobody in any more: there is nothing to ask for.
+	const stopOnMoved = keys?.onMoved(() => {
+		asking?.stop();
+		onChange?.();
+	});
+
+	/**
+	 * Hand this project's key and the permission to write to a DID: the
+	 * permission first, then the key, sealed to their agreement key. In that
+	 * order, so that by the time a member holds the key, the permission is
+	 * usually there too. Only the creator's browser can.
+	 *
+	 * @param {string} did
+	 * @param {Uint8Array} publicKey
+	 */
+	async function admit(did, publicKey) {
+		if (!keys) throw new Error('An open project has nobody to let in.');
+		await project.grantWrite(did);
+		const grant = await keys.withKeyBytes((raw, epoch) =>
+			makeGrant(raw, { address: project.address, epoch, to: did, publicKey })
+		);
+		await project.appendAsIs(grant);
+	}
 
 	/** Ask the creator to be let in, and keep asking until the key arrives. */
 	async function askForAccess() {
-		if (!canAsk || !keys || !agreementKey || !me.did || asking || keys.member) return;
+		if (!canAsk || !keys || !agreementKey || !me.did || asking || keys.member || keys.moved) return;
 		const request = await makeRequest({
 			address: project.address,
 			identity,
@@ -185,10 +243,8 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	}
 
 	/**
-	 * Let in whoever asked under a DID: the permission to write first, then the
-	 * key, sealed to the agreement key their request carried. In that order,
-	 * so that by the time a member holds the key, the permission is usually
-	 * there too. Only the creator's browser can.
+	 * Let in whoever asked under a DID, with the agreement key their request
+	 * carried. Only the creator's browser can.
 	 *
 	 * @param {string} did
 	 * @returns {Promise<boolean>} false when nobody under that DID is asking
@@ -199,11 +255,8 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		if (!request) return false;
 		letIn.add(did);
 		try {
-			await project.grantWrite(did);
-			const grant = await keys.withKeyBytes((raw, epoch) =>
-				makeGrant(raw, { address: project.address, epoch, to: did, publicKey: request.publicKey })
-			);
-			await project.appendAsIs(grant);
+			await admit(did, request.publicKey);
+			if (request.name) askedAs.set(did, request.name);
 			return true;
 		} catch (error) {
 			letIn.delete(did);
@@ -229,14 +282,126 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		};
 	}
 
-	async function close() {
+	/** Close this project and leave the node running, for the next one. */
+	async function detach() {
 		stopWatching();
 		stopHearing();
 		stopAskingOnKey?.();
+		stopOnMoved?.();
 		asking?.stop();
 		desk?.stop();
 		await project.close();
+	}
+
+	async function close() {
+		await detach();
 		await stopNode();
+	}
+
+	// --- Removing a member (milestone 4, step 3) ----------------------------
+	//
+	// Decided for milestone 4: removing a member moves the project. The
+	// creator's browser opens a new private project with a new key, lets the
+	// remaining members in without asking them again -- their agreement keys
+	// are in their grants here -- and carries every sheet over as it stands.
+	// The removed member keeps what they could read until now, here; nothing
+	// takes that back. They get no key to the new project.
+
+	/**
+	 * The members of this project besides this browser, for its creator: who
+	 * holds a grant of the current key, under what name they last wrote, and
+	 * the code their screen shows.
+	 *
+	 * @returns {{ did: string, name: string | null, code: string }[]}
+	 */
+	function members() {
+		if (!creator || !keys || keys.moved) return [];
+		// The name a member last wrote under; else the one they asked under.
+		/** @type {Map<string, string>} */
+		const names = new Map();
+		for (const { id } of project.sheets.list()) {
+			for (const [did, name] of project.namesOn(id)) if (!names.has(did)) names.set(did, name);
+		}
+		for (const [did, name] of askedAs) if (!names.has(did)) names.set(did, name);
+		return keys
+			.members()
+			.filter((member) => member.did !== me.did)
+			.map(({ did }) => ({ did, name: names.get(did) ?? null, code: accessCode(did) }));
+	}
+
+	/**
+	 * Remove a member: move to a new private project with everyone else and
+	 * every sheet, and close this one. Only the creator's browser can.
+	 *
+	 * @param {string} did
+	 * @returns {Promise<any>} the session of the new project, shaped as this one (a type naming itself would be circular)
+	 */
+	async function remove(did) {
+		if (!creator || !keys || !me.did || !agreementKey) {
+			throw new Error('Only the creator removes anyone.');
+		}
+		if (keys.moved) throw new Error('This project has moved already.');
+		const all = keys.members();
+		if (did === me.did || !all.some((member) => member.did === did)) {
+			throw new Error('That is no member of this project.');
+		}
+		const staying = all.filter((member) => member.did !== did && member.did !== me.did);
+		const unsealable = staying.find((member) => !member.publicKey);
+		if (unsealable) {
+			throw new Error(`The grant of ${unsealable.did} keeps no key to seal a new one to.`);
+		}
+		const sheets = await project.snapshot();
+		const next = await attach(base, { newPrivate: true });
+		try {
+			for (const member of staying) {
+				await next.admit(member.did, /** @type {Uint8Array} */ (member.publicKey));
+			}
+			await next.project.carryIn(sheets, project.address);
+			// Last, once the new project holds everything: the hint of where it
+			// went, for the creator's other browsers and every remaining member.
+			const recipients = [
+				{ did: me.did, publicKey: agreementKey.publicKey },
+				...staying.map(({ did: member, publicKey }) => ({
+					did: member,
+					publicKey: /** @type {Uint8Array} */ (publicKey)
+				}))
+			];
+			await project.appendAsIs(
+				await makeMoved(next.project.address, recipients, { address: project.address })
+			);
+		} catch (error) {
+			await next.detach();
+			throw error;
+		}
+		await detach();
+		installTestHook(next);
+		return next;
+	}
+
+	/**
+	 * Whether the creator moved this project: null while not; else where to,
+	 * if this member moved along, or null for whoever was removed.
+	 *
+	 * @returns {{ to: string | null } | null}
+	 */
+	function moved() {
+		const hint = keys?.moved;
+		return hint ? { to: hint.to } : null;
+	}
+
+	/**
+	 * Go to where this project moved, on the same node and with the same keys:
+	 * no prompt. Only a member the hint was sealed for knows where.
+	 *
+	 * @returns {Promise<any>} the session of the new project, shaped as this one
+	 */
+	async function follow() {
+		const to = keys?.moved?.to;
+		if (!to) throw new Error('This browser does not know where the project went.');
+		const next = await attach(base, { address: to });
+		await detach();
+		installTestHook(next);
+		return next;
 	}
 
 	/**
@@ -265,13 +430,21 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 		code: me.did ? accessCode(me.did) : null,
 		askForAccess,
 		askingState,
-		/** The requests waiting for the creator, oldest first. */
-		requests: () => desk?.list() ?? [],
+		/** The requests waiting for the creator, oldest first; none once the project moved. */
+		requests: () => (keys?.moved ? [] : (desk?.list() ?? [])),
 		letIn: letInRequest,
 		/** @param {string} did */
-		dismiss: (did) => desk?.dismiss(did)
+		dismiss: (did) => desk?.dismiss(did),
+		members,
+		remove,
+		moved,
+		follow,
+		/** For a move, from the session it moves from. */
+		admit,
+		detach,
+		/** What the browser tests read besides. */
+		test: { heard, identityHash: /** @type {string} */ (identity.hash), relays }
 	};
-	installTestHook({ ...session, heard, identityHash: identity.hash }, relays);
 	return session;
 }
 
@@ -319,41 +492,24 @@ function bytesToBase64(bytes) {
 /**
  * What the browser tests read. Present only in a build made for them.
  *
- * @param {{
- *   peerId: string,
- *   me: { did: string | null, name: string | null },
- *   project: Awaited<ReturnType<typeof openProject>>,
- *   heard: Set<string>,
- *   identityHash: string,
- *   access: () => string,
- *   creator: boolean,
- *   code: string | null,
- *   askForAccess: () => Promise<void>,
- *   askingState: () => { asking: boolean, creatorHere: boolean },
- *   requests: () => { did: string, name: string | null, at: number, code: string }[],
- *   letIn: (did: string) => Promise<boolean>,
- *   dismiss: (did: string) => void
- * }} session
- * @param {Set<string>} relays
+ * @param {Awaited<ReturnType<typeof attach>>} session
  */
-function installTestHook(
-	{
-		peerId,
-		me,
-		project,
-		heard,
-		identityHash,
-		access,
-		creator,
-		code,
-		askForAccess,
-		askingState,
-		requests,
-		letIn,
-		dismiss
-	},
-	relays
-) {
+function installTestHook({
+	peerId,
+	me,
+	project,
+	access,
+	creator,
+	code,
+	askForAccess,
+	askingState,
+	requests,
+	letIn,
+	dismiss,
+	members,
+	moved,
+	test: { heard, identityHash, relays }
+}) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
@@ -381,6 +537,8 @@ function installTestHook(
 		getRequests: () => requests().map(({ did, name, at, code }) => ({ did, name, at, code })),
 		letIn,
 		dismiss,
+		getMembers: members,
+		getMoved: moved,
 		mayWrite: (/** @type {string} */ did) => project.mayWrite(did),
 		// Every entry's value as the log holds it, dag-cbor in base64: what a
 		// relay, or anyone with the address, holds of this project.
@@ -395,9 +553,14 @@ function installTestHook(
 		getText: (/** @type {string} */ id) => project.sheets.get(id)?.text.toString() ?? null,
 		getMe: () => ({ ...me }),
 		getVersions: (/** @type {string} */ id) =>
-			project
-				.versions(id)
-				.map(({ hash, at, author, restores, name }) => ({ hash, at, author, restores, name })),
+			project.versions(id).map(({ hash, at, author, restores, name, carried }) => ({
+				hash,
+				at,
+				author,
+				restores,
+				name,
+				carried: carried ?? null
+			})),
 		getAuthor: (/** @type {string} */ identityHash) => project.author(identityHash),
 		getHeardIdentities: () => Array.from(heard),
 		// The hash of the identity document this browser signs with.

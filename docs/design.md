@@ -142,6 +142,25 @@ while a restore happens is kept, since the restore is an ordinary update.
 With sealed entries (milestone 4) an old version is readable only with the key
 of its time.
 
+**Removing a member moves the project** (milestone 4, step 3). OrbitDB checks
+every entry it takes in against the access controller as it is now, the old
+ones too: taking a member's write permission back would make every fresh
+device refuse the entries they wrote before. And hiding their entries inside
+the log would depend on the order entries arrive in, which Yjs cannot undo, so
+two browsers could end up with different text. A new project with a new key
+has neither problem. Its sheets start from one entry each that carries the
+text as it stood (`carried: <old project>`), written from a document of its
+own so that nothing typed later shares its client ID; the versions before stay
+in the old project, which keeps a sealed hint of where it went
+(`src/lib/private/moved.js`).
+
+**A refusal waits for the write set.** A device hears a private project's
+entries and its access controller's write set by separate heads exchanges, in
+either order, and OrbitDB does not try a refused join again until the next
+head. So the controller refuses a writer only once its write set has had its
+first update since the open, or 20 seconds have passed: once per controller,
+shared by every entry (`src/lib/project/write-set.js`).
+
 ## As built in milestone 1
 
 | What                        | Where                        |

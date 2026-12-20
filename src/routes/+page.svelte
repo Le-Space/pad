@@ -41,6 +41,8 @@
 	let busy = $state(false);
 	let error = $state('');
 	let changes = $state(0);
+	/** The sheet to show: the one the link names, or after a move the one that was on screen. */
+	let wanted = $state(link.sheet);
 
 	/** @type {Awaited<ReturnType<typeof import('$lib/session.js').openSession>> | null} */
 	let session = $state.raw(null);
@@ -180,7 +182,18 @@
 </svelte:head>
 
 {#if session && Pad}
-	<Pad {session} {changes} wanted={link.sheet} />
+	<!-- A move (milestone 4, step 3) hands over the session of another project. -->
+	{#key session}
+		<Pad
+			{session}
+			{changes}
+			{wanted}
+			onMoved={(/** @type {any} */ next, /** @type {string | null} */ sheet) => {
+				wanted = sheet;
+				session = next;
+			}}
+		/>
+	{/key}
 {:else}
 	<StartCard {link} bind:keep bind:who bind:name bind:kind {busy} {error} onStart={start} />
 {/if}

@@ -133,8 +133,8 @@ security@le-space.de.
 
 ## What a private project protects against
 
-Milestone 4, steps 1 and 2: a private project, and members its creator lets
-in. Removing a member comes with the next step.
+Milestone 4: a private project, members its creator lets in, and removing
+one.
 
 - **The relay, and anyone with the link, reading it.** Every entry, the sheet
   titles and author names in it, is sealed in the browser before it is
@@ -167,6 +167,14 @@ in. Removing a member comes with the next step.
   the passkey's PRF output, as the signing key does. So the passkey opens the
   project again in every session and on every device that gives the same PRF
   output, and a copied browser profile holds ciphertext and a sealed grant.
+- **A removed member reading on.** Removing a member moves the project: the
+  creator's browser makes a new private project with a new key, lets the
+  remaining members in with the agreement keys their grants kept, and carries
+  every sheet over as it stands. The removed member gets no grant there and no
+  write permission. The old project gets a hint of where it went, signed by
+  the creator and sealed for each remaining member with the same hand-over as
+  a grant; the removed member finds no envelope of their own, and learns only
+  that the project was closed. A hint signed by anyone else is read past.
 - **A passkey that cannot do this.** A private project needs a passkey that
   gives a PRF output. One that does not cannot start one; the start card says
   so beforehand, and open projects still work with it. Nothing is stored in
@@ -191,8 +199,16 @@ in. Removing a member comes with the next step.
   the creator only while both have the project open: it is stored nowhere, so
   the asking page has to stay open until it is answered.
 - **What a member already has.** Letting someone in hands them the key to the
-  whole project, older versions included. Until step 3, nothing takes it back.
-- **Losing the passkey of a private project.** Its key is sealed to that
+  whole project, older versions included. Removing them takes nothing back:
+  they keep the old project and its key, and what was written in it until the
+  move. Only what is written after it, in the new project, is out of reach.
+- **What a move shows.** The hint in the old project says, in the clear, that
+  the project moved, when by the creator's clock, and which DIDs it was sealed
+  for: who stayed. The removed member, the relay and anyone with the old link
+  see that. The new project's address stands only in the sealed envelopes.
+- **What was typed during a move.** The creator's browser carries the sheets as
+  they stand when the move starts. What a member types in the old project
+  after that stays there, until they carry it over by hand.- **Losing the passkey of a private project.** Its key is sealed to that
   passkey and to nothing else. Lose the passkey, or move to one that gives
   another PRF output, and nobody reads the project again: there is no
   recovery. Keep anything you cannot lose somewhere else as well.
@@ -266,13 +282,13 @@ in. Removing a member comes with the next step.
 Milestone 4 is built in steps, and so far the first two; milestone 5 is planned. The right-hand column is what each one will still leave open as designed; it is
 filled in exactly when the milestone is built.
 
-| Milestone            | Adds                                                                                                                                                                                                                                                       | Still open                                                                                                                                                                                                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.                                                                                                                                                                                 | Everything above.                                                                                                                                                                                                                                                                  |
-| 2 Versions           | Every save is a version; any of them can be restored.                                                                                                                                                                                                      | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                                    |
-| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.                                                                                                                                                                                | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. A colour in the text rests on an unsigned client ID: contested means none. |
-| 4 Encryption         | Private projects, sealed; the project key reaches a member sealed to that member's own key (HPKE, X-Wing). Step 1, built: for the creator alone. Step 2, built: members, who ask live and are let in by the creator. Step 3: removing one, with a new key. | Who wrote, how often, how much and when stays visible, to a relay too. A lost passkey is a lost project. A member who was removed keeps the keys they were given and what was written under them. The grant's envelope carries a version so its scheme can change.                 |
-| 5 Archive            | The log archived outside the browser as sealed increments.                                                                                                                                                                                                 | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                                        |
+| Milestone            | Adds                                                                                                                                                                                                                                                                             | Still open                                                                                                                                                                                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 Project and sheets | Projects named by three words, several sheets, two people writing at once.                                                                                                                                                                                                       | Everything above.                                                                                                                                                                                                                                                                                            |
+| 2 Versions           | Every save is a version; any of them can be restored.                                                                                                                                                                                                                            | A restore is one more entry. It undoes vandalism and does not prevent the next.                                                                                                                                                                                                                              |
+| 3 Passkey            | A passkey-backed DID as author: entries belong to someone, shown in colour.                                                                                                                                                                                                      | Reading and writing are as open as before. The name is a claim; the DID is checked, and links your writing across projects. The signing key is held in memory, so every session asks the passkey again. A colour in the text rests on an unsigned client ID: contested means none.                           |
+| 4 Encryption         | Private projects, sealed; the project key reaches a member sealed to that member's own key (HPKE, X-Wing). Step 1, built: for the creator alone. Step 2, built: members, who ask live and are let in by the creator. Step 3, built: removing one moves the project to a new key. | Who wrote, how often, how much and when stays visible, to a relay too. A lost passkey is a lost project. A member who was removed keeps the keys they were given and what was written under them; who stayed is visible in the move's hint. The grant's envelope carries a version so its scheme can change. |
+| 5 Archive            | The log archived outside the browser as sealed increments.                                                                                                                                                                                                                       | The store sees ciphertext, sizes and times.                                                                                                                                                                                                                                                                  |
 
 ## What you can do
 

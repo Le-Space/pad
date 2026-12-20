@@ -16,7 +16,7 @@
  * where the ciphertext is.
  */
 import { MnemonicError, normalizeSpanishMnemonic } from '../words/spanish-mnemonic.js';
-import { isSheetId } from './entry.js';
+import { isDatabaseId, isSheetId } from './entry.js';
 
 /**
  * @typedef {object} PadLink
@@ -26,9 +26,6 @@ import { isSheetId } from './entry.js';
  * @property {string | null} refused what stood after `pad=` when it was no valid name
  * @property {MnemonicError['code'] | 'address' | null} reason why it was refused
  */
-
-/** An OrbitDB database's id as its address ends: a dag-cbor CID in base58btc. */
-const DATABASE_ID = /^zdpu[1-9A-HJ-NP-Za-km-z]{40,60}$/;
 
 /**
  * @param {string | null | undefined} hash `location.hash`, with or without `#`
@@ -44,7 +41,7 @@ export function parseLink(hash) {
 	const link = { words: null, address: null, sheet: null, refused: null, reason: null };
 
 	if (raw == null && db != null) {
-		if (DATABASE_ID.test(db)) link.address = db;
+		if (isDatabaseId(db)) link.address = db;
 		else {
 			link.refused = db;
 			link.reason = 'address';

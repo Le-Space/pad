@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { MAX_UPDATE_BYTES } from './entry.js';
+import { MAX_INSERT_CHARS, MAX_UPDATE_BYTES } from './entry.js';
 import { inEntrySizedPieces } from './project.js';
-import { createSheets } from './sheets.js';
+import { createSheets, stateFrom, updatesFor } from './sheets.js';
 
 const SHEET = 'k3x9p2mwq1';
 
@@ -171,5 +171,39 @@ describe('what is written in one entry', () => {
 		const bob = browser();
 		for (const update of pieces) bob.sheets.apply({ sheet: SHEET, update, at: 1 });
 		expect(bob.sheets.get(SHEET)?.text.toString().length).toBe(400_000);
+	});
+});
+
+describe('a sheet carried over to another project', () => {
+	it('is its title and text, in pieces the editor would accept, whole characters each', () => {
+		const text = `${'a'.repeat(MAX_INSERT_CHARS - 1)}😀${'b'.repeat(MAX_INSERT_CHARS)}`;
+		const updates = updatesFor({ title: '  Notes \n of  May ', text });
+		expect(stateFrom(updates)).toEqual({ title: 'Notes of May', text });
+
+		// Applied one after another, each adds at most what the editor accepts,
+		// and never half of a character.
+		const doc = new Y.Doc();
+		let before = '';
+		for (const update of updates) {
+			Y.applyUpdate(doc, update);
+			const now = doc.getText('text').toString();
+			expect(now.length - before.length).toBeLessThanOrEqual(MAX_INSERT_CHARS);
+			expect(/[\uD800-\uDBFF]$/u.test(now)).toBe(false);
+			before = now;
+		}
+		expect(before).toBe(text);
+	});
+
+	it('is written under one client ID of its own, not that of a sheet open here', () => {
+		const here = browser();
+		here.sheets.create(SHEET, 'Mine');
+		const own = here.sheets.get(SHEET)?.doc.clientID;
+		const writers = new Set(
+			updatesFor({ title: 'Carried', text: 'Words' }).flatMap((update) =>
+				Array.from(Y.parseUpdateMeta(update).from.keys())
+			)
+		);
+		expect(writers.size).toBe(1);
+		expect(writers.has(/** @type {number} */ (own))).toBe(false);
 	});
 });

@@ -103,8 +103,32 @@ ignored by everyone else's browser.
 
 ### Can I remove a member?
 
-Not yet. That is the next step of milestone 4: removing a member and starting
-a new key, which they do not get. Until then, whoever was let in keeps the key.
+Yes, if you created the project: open "Members" and remove them. The project
+then moves. Your browser makes a new private project with a new key, takes
+every sheet along as it stands, and lets the other members in without asking
+them again. You land in the new project at once, without a passkey prompt.
+
+The person you removed keeps what they could read until then, in the old
+project; nothing can take that back. They get no key to the new one, and they
+do not learn where it is: the old project tells only the remaining members
+where it went. They see that you closed it.
+
+### What happens to the old link after a removal?
+
+A remaining member who opens it sees that the project moved, and a button to
+the new one; the passkey opens it there without a prompt. The old project
+stays readable, older versions included, and nothing more is written in it.
+The new project starts its own list of versions: each sheet's history before
+the move stays in the old one, and the new list links to it.
+
+Text taken along has no author colour in the new project. Who wrote what is
+still shown in the old project's versions.
+
+### What if someone was typing while I removed a member?
+
+What they typed before the move came along. What they typed in the old
+project after it stays there; the old page shows that the project moved, and
+they can carry it over by hand.
 
 ## Safety
 

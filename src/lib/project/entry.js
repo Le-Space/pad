@@ -20,7 +20,15 @@
  * Also a statement and nothing more: what is checked is the identity that
  * signed the entry, which OrbitDB holds beside the value. A name is cleaned
  * the same way when it is written and when it is read (`identity/author.js`).
- * Both fields are optional, so a reader of milestone 1 or 2 reads such an
+ *
+ * An entry that carries a sheet over from the project this one moved from,
+ * when a member was removed (milestone 4, step 3), names that project:
+ *
+ *     { …, carried: 'zdpu…' }
+ *
+ * It counts only in an entry its creator signed (`project.js`).
+ *
+ * All three fields are optional, so a reader of milestone 1 or 2 reads such an
  * entry as the update it is.
  *
  * Anyone may append to an open project, so everything read from the log
@@ -73,6 +81,17 @@ export function newSheetId() {
 	}).join('');
 }
 
+/** An OrbitDB database's id as its address ends: a dag-cbor CID in base58btc. */
+const DATABASE_ID = /^zdpu[1-9A-HJ-NP-Za-km-z]{40,60}$/;
+
+/**
+ * @param {unknown} value
+ * @returns {value is string}
+ */
+export function isDatabaseId(value) {
+	return typeof value === 'string' && DATABASE_ID.test(value);
+}
+
 // An entry's hash as OrbitDB writes it: a CID in base58btc.
 const ENTRY_HASH = /^z[1-9A-HJ-NP-Za-km-z]{20,120}$/;
 
@@ -88,15 +107,15 @@ export function isEntryHash(value) {
  * @param {string} sheet
  * @param {Uint8Array} update a Yjs update
  * @param {number} [at] when, by this browser's clock
- * @param {{ restores?: string | null, name?: string | null }} [says] the version this entry goes back to, if it is a restore; the name its author gives
+ * @param {{ restores?: string | null, name?: string | null, carried?: string | null }} [says] the version this entry goes back to, if it is a restore; the name its author gives; the project it carries the sheet over from
  */
-export function makeEntry(sheet, update, at = Date.now(), { restores, name } = {}) {
+export function makeEntry(sheet, update, at = Date.now(), { restores, name, carried } = {}) {
 	if (!isSheetId(sheet)) throw new TypeError(`Not a sheet id: ${String(sheet)}`);
 	if (!(update instanceof Uint8Array)) throw new TypeError('An update is bytes.');
 	if (update.byteLength > MAX_UPDATE_BYTES) {
 		throw new RangeError(`An entry carries at most ${MAX_UPDATE_BYTES} bytes.`);
 	}
-	/** @type {{ v: number, sheet: string, update: Uint8Array, at: number, restores?: string, name?: string }} */
+	/** @type {{ v: number, sheet: string, update: Uint8Array, at: number, restores?: string, name?: string, carried?: string }} */
 	const entry = { v: ENTRY_VERSION, sheet, update, at };
 	if (restores != null) {
 		if (!isEntryHash(restores)) throw new TypeError(`Not an entry's hash: ${String(restores)}`);
@@ -104,17 +123,23 @@ export function makeEntry(sheet, update, at = Date.now(), { restores, name } = {
 	}
 	const cleaned = cleanName(name);
 	if (cleaned) entry.name = cleaned;
+	if (carried != null) {
+		if (!isDatabaseId(carried)) throw new TypeError(`Not a database id: ${String(carried)}`);
+		entry.carried = carried;
+	}
 	return entry;
 }
 
 /**
  * @param {unknown} value what a log entry carries
- * @returns {{ sheet: string, update: Uint8Array, at: number, restores: string | null, name: string | null } | null} null for anything that is not a version 1 entry
+ * @returns {{ sheet: string, update: Uint8Array, at: number, restores: string | null, name: string | null, carried: string | null } | null} null for anything that is not a version 1 entry
  */
 export function readEntry(value) {
 	if (value == null || typeof value !== 'object') return null;
 
-	const { v, sheet, update, at, restores, name } = /** @type {Record<string, unknown>} */ (value);
+	const { v, sheet, update, at, restores, name, carried } = /** @type {Record<string, unknown>} */ (
+		value
+	);
 	if (v !== ENTRY_VERSION) return null;
 	if (!isSheetId(sheet)) return null;
 	if (!(update instanceof Uint8Array)) return null;
@@ -128,6 +153,7 @@ export function readEntry(value) {
 		update,
 		at,
 		restores: isEntryHash(restores) ? restores : null,
-		name: cleanName(name)
+		name: cleanName(name),
+		carried: isDatabaseId(carried) ? carried : null
 	};
 }
