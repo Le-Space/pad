@@ -53,7 +53,16 @@ security@le-space.de.
   Introduces peers, carries traffic between browsers that cannot reach each
   other, and keeps a copy of the project so a device that comes later still
   finds it. It sees your IP address and peer ID, reads whatever is not sealed,
-  and can stop serving. It cannot write under another peer's key.
+  and can stop serving. It cannot write under another peer's key. Which relay:
+  the one pad was built with, and when that one is gone, one of Le Space's
+  relays found on Aleph. Anyone can announce a relay there; pad dials only one
+  whose announcement is signed by one of Le Space's two Aleph accounts and by
+  the relay's own key, and remembers the ones that answered, in this browser
+  or, with "keep nothing", until the tab closes.
+- **Aleph's API** (`api.aleph.im`), where the relays announce themselves. pad
+  asks it on the first start, when what it remembers is six hours old, and when
+  no remembered relay answers within ten seconds. Aleph sees your IP address
+  then, and that you use pad; nothing of a project.
 - **A peer you connect to directly.** WebRTC hands it your IP address. That is
   what a direct connection is.
 - **Every other browser on the same relay.** Browsers find each other through
