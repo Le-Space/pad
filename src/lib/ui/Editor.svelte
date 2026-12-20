@@ -16,7 +16,7 @@
 	import { defaultKeymap } from '@codemirror/commands';
 	import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from 'y-codemirror.next';
 	import { MAX_INSERT_CHARS } from '$lib/project/entry.js';
-	import { authorHue, shortDid } from '$lib/identity/author.js';
+	import { authorHue, keyKind, shortDid } from '$lib/identity/author.js';
 
 	/**
 	 * @type {{
@@ -104,7 +104,7 @@
 						class: 'author-mark',
 						attributes: {
 							style: `--author-hue: ${authorHue(did)}`,
-							title: `${name ? `“${name}” ` : ''}${shortDid(did)}: written with this passkey`,
+							title: `${name ? `“${name}” ` : ''}${shortDid(did)}: written with this ${keyKind(did)}`,
 							'data-author': did
 						}
 					}).range(from, to)

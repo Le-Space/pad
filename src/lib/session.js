@@ -15,7 +15,7 @@ import {
 } from './p2p/node.js';
 import { getWebRTCEnabled } from './net/webrtc-settings.js';
 import { openProject } from './project/project.js';
-import { cleanName, isPasskeyIdentity } from './identity/author.js';
+import { cleanName, isNostrIdentity, isPasskeyIdentity } from './identity/author.js';
 import { colourRanges } from './project/colour-ranges.js';
 import {
 	createCarriedDocuments,
@@ -47,17 +47,29 @@ import * as Y from 'yjs';
 /** Project keys made in this tab, for the browser tests only. @type {string[]} */
 const keysMadeHere = [];
 
+/** The stand-in for a Nostr extension that a browser test put on the page. */
+function testNostrSigner() {
+	if (import.meta.env.VITE_E2E !== 'true') return null;
+	/** @type {any} */
+	const page = globalThis;
+	return page.__padE2ENostr ?? null;
+}
+
 /**
  * @param {SessionTarget} target
  * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null, prfOutput?: Uint8Array | null } | null }} [options]
  *   the passkey, with its PRF output if the start read it; the session wipes those bytes
  */
 export async function openSession(target, { onChange, passkey = null } = {}) {
+	// The browser tests write as a Nostr key through a stand-in for the
+	// extension. The start card does not offer it yet, so nothing else can.
+	const nostrSigner = passkey ? null : testNostrSigner();
 	let node;
 	try {
 		node = await startNode({
 			passkeyCredential: passkey?.credential ?? null,
-			...(passkey && passkey.prfOutput !== undefined ? { prfOutput: passkey.prfOutput } : {})
+			...(passkey && passkey.prfOutput !== undefined ? { prfOutput: passkey.prfOutput } : {}),
+			...(nostrSigner ? { nostrSigner } : {})
 		});
 	} catch (error) {
 		// The passkey is asked once the node runs, and may say no. Stop what
@@ -71,10 +83,13 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	const carried = createCarriedDocuments();
 	withCarriedIdentityDocuments(node.orbitdb.identities, carried);
 	// Who this browser writes as. A name only with a passkey: without one,
-	// entries say "anonymous", whatever was typed.
+	// entries say "anonymous", whatever was typed, and a Nostr key is named by
+	// its npub alone until the start card offers it.
 	const me = isPasskeyIdentity(identity)
 		? { did: identity.id, name: cleanName(passkey?.name) }
-		: { did: null, name: null };
+		: isNostrIdentity(identity)
+			? { did: identity.id, name: null }
+			: { did: null, name: null };
 	// The key that opens this member's grants, from the same PRF output as the
 	// signing key. Derived, then the output is wiped; held for this tab only.
 	const agreementKey =

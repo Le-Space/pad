@@ -19,7 +19,7 @@ import { accessControllerKeepingLogsInMemory } from '../storage/keep-logs-in-mem
 import { waitingForTheWriteSet } from './write-set.js';
 import { MAX_UPDATE_BYTES, makeEntry, newSheetId, readEntry } from './entry.js';
 import { entriesUpTo, newestFirst } from './history.js';
-import { isPasskeyIdentity } from '../identity/author.js';
+import { authorDid } from '../identity/author.js';
 import { createAuthorship } from './authorship.js';
 import { createSheets, stateFrom, updatesFor } from './sheets.js';
 
@@ -506,8 +506,8 @@ export async function openProject(
 	}
 
 	/**
-	 * Who signed entries under one identity document: a passkey's DID, or
-	 * nobody anyone can name.
+	 * Who signed entries under one identity document: a passkey's DID, a Nostr
+	 * key's, or nobody anyone can name.
 	 *
 	 * Every entry in the log passed OrbitDB's check of its identity, so the
 	 * document is in this browser's storage already; this only reads it.
@@ -519,7 +519,7 @@ export async function openProject(
 		let known = authors.get(identityHash);
 		if (!known) {
 			known = Promise.resolve(orbitdb.identities?.getIdentity?.(identityHash))
-				.then((identity) => ({ did: isPasskeyIdentity(identity) ? identity.id : null }))
+				.then((identity) => ({ did: authorDid(identity) }))
 				.catch(() => ({ did: null }))
 				.then((answer) => {
 					resolved.set(identityHash, answer);
