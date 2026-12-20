@@ -29,6 +29,7 @@ import { createMemoryIdentities } from '../storage/memory-identities.js';
 import { keepLogsWhereTheChoiceSays } from '../storage/keep-logs-in-memory.js';
 import { recall, remember, forgetByPrefix } from '../storage/browser-memory.js';
 import { seedRestoredSigningKey } from '../identity/restored-signing-key.js';
+import { nostrProvider, registerNostrAuthors } from '../identity/nostr.js';
 import { IDENTITY_PROOF_PREFIX } from '../identity/passkey.js';
 import { getPersistentStorageEnabled, PERSISTENT_STORAGE_PATHS } from '../storage/storage-mode.js';
 
@@ -118,16 +119,17 @@ function createHeliaWithLibp2p(libp2pNode, stores = {}) {
  *
  * With a passkey credential, OrbitDB writes as the passkey's DID, and the
  * passkey is asked for whatever the identity still needs (see
- * `identity/passkey.js` for how often). Without one, as a key this browser
- * makes up.
+ * `identity/passkey.js` for how often). With a Nostr signer, as the Nostr key
+ * (`identity/nostr.js`): the browser tests only, until the start card offers
+ * it. Without either, as a key this browser makes up.
  *
- * @param {{ passkeyCredential?: any, prfOutput?: Uint8Array | null }} [options] the
+ * @param {{ passkeyCredential?: any, prfOutput?: Uint8Array | null, nostrSigner?: any }} [options] the
  *   passkey's credential; and its PRF output when the start read it already
  *   (`identity/passkey.js`, `prfOutputOf`): null for a passkey without PRF,
- *   left out to let the provider ask
+ *   left out to let the provider ask. Or a NIP-07 signer.
  * @returns {Promise<{ libp2p: any, helia: any, orbitdb: any, peerId: string }>}
  */
-export async function startNode({ passkeyCredential = null, prfOutput } = {}) {
+export async function startNode({ passkeyCredential = null, prfOutput, nostrSigner = null } = {}) {
 	if (orbitdb) return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
 
 	// Read the stored WebRTC choice before the transports are decided. Through
@@ -143,9 +145,34 @@ export async function startNode({ passkeyCredential = null, prfOutput } = {}) {
 
 	helia = await createHeliaWithLibp2p(libp2p, await createPersistentStores()).start();
 
-	orbitdb = keepLogsWhereTheChoiceSays(await createOrbitDBFor(helia, passkeyCredential, prfOutput));
+	orbitdb = keepLogsWhereTheChoiceSays(
+		nostrSigner
+			? await createOrbitDBForNostr(helia, nostrSigner)
+			: await createOrbitDBFor(helia, passkeyCredential, prfOutput)
+	);
 
 	return { libp2p, helia, orbitdb, peerId: /** @type {string} */ (peerId) };
+}
+
+/**
+ * Let this browser check every kind of author pad's entries come from, on
+ * every browser, whoever it writes as: OrbitDB cannot check an identity whose
+ * kind it does not know, and an anonymous reader would keep none of what a
+ * passkey wrote (simple-todo#78). A Nostr key's too, although pad does not
+ * offer it yet: once somebody writes with one, every browser has to know it.
+ */
+function knowEveryAuthor() {
+	// Identity proofs in the provider's first format are refused: their
+	// challenge was a bare hash, so one signature the passkey made for anything
+	// else could stand in for an identity of its DID (provider 0.14.0,
+	// GHSA-7j39-c465-x35x). pad never wrote such proofs; this keeps it so.
+	configureWebAuthn({ acceptLegacyProofs: false });
+	try {
+		useIdentityProvider(OrbitDBWebAuthnIdentityProviderFunction);
+	} catch {
+		// Registered already.
+	}
+	registerNostrAuthors();
 }
 
 /**
@@ -156,20 +183,7 @@ export async function startNode({ passkeyCredential = null, prfOutput } = {}) {
  * @param {Uint8Array | null | undefined} prfOutput
  */
 async function createOrbitDBFor(heliaNode, passkeyCredential, prfOutput) {
-	// Identity proofs in the provider's first format are refused: their
-	// challenge was a bare hash, so one signature the passkey made for anything
-	// else could stand in for an identity of its DID (provider 0.14.0,
-	// GHSA-7j39-c465-x35x). pad never wrote such proofs; this keeps it so.
-	configureWebAuthn({ acceptLegacyProofs: false });
-
-	// On every browser, with a passkey or without: OrbitDB cannot check an
-	// identity whose kind it does not know, and an anonymous reader would keep
-	// none of what a passkey wrote (simple-todo#78).
-	try {
-		useIdentityProvider(OrbitDBWebAuthnIdentityProviderFunction);
-	} catch {
-		// Registered already.
-	}
+	knowEveryAuthor();
 
 	if (!passkeyCredential) {
 		return createOrbitDB({
@@ -213,6 +227,30 @@ async function createOrbitDBFor(heliaNode, passkeyCredential, prfOutput) {
 	// prompt -- but a reader who chose to keep nothing gets nothing kept.
 	if (!getPersistentStorageEnabled()) forgetByPrefix(IDENTITY_PROOF_PREFIX);
 
+	return createOrbitDB({
+		ipfs: heliaNode,
+		// @ts-expect-error `identities` is a documented option the bundled types omit
+		identities,
+		identity,
+		...(getPersistentStorageEnabled() ? { directory: PERSISTENT_STORAGE_PATHS.orbitdb } : {})
+	});
+}
+
+/**
+ * OrbitDB, writing as a Nostr key: the extension signs one statement that
+ * lets a key this browser makes write as the person. That key lives in a
+ * keystore in memory, in both storage modes, like a passkey's: a key on disk
+ * would write as the person without asking, and a new session asks for a new
+ * statement.
+ *
+ * @param {any} heliaNode
+ * @param {any} signer a NIP-07 signer, `window.nostr`
+ */
+async function createOrbitDBForNostr(heliaNode, signer) {
+	knowEveryAuthor();
+
+	const identities = await createMemoryIdentities(heliaNode);
+	const identity = await identities.createIdentity({ provider: nostrProvider(signer) });
 	return createOrbitDB({
 		ipfs: heliaNode,
 		// @ts-expect-error `identities` is a documented option the bundled types omit

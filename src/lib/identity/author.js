@@ -5,11 +5,14 @@
  *
  * - the identity that signed the entry. With a passkey that is a DID, the
  *   passkey's own key, and OrbitDB checks the signature against it before the
- *   entry is taken into the log. Without a passkey it is a key this browser
- *   made up, and nothing ties it to a person.
+ *   entry is taken into the log. With a Nostr key it is `did:nostr:` and the
+ *   key, checked the same way (`nostr.js`). Without either it is a key this
+ *   browser made up, and nothing ties it to a person.
  * - a name in the entry, which its author typed. Anyone can type any name,
  *   so it is shown as what it is: what the author says.
  */
+
+import { IDENTITY_TYPE as NOSTR, npubFromId } from '@le-space/orbitdb-identity-provider-nostr';
 
 /** The most a name may hold, in characters. Longer is cut, not refused. */
 export const MAX_NAME_CHARS = 64;
@@ -47,11 +50,43 @@ export function cleanName(value) {
 export const SHORT_DID_CHARS = 8;
 
 /**
+ * How many characters of an `npub` the screen shows. Bech32 carries five bits
+ * a character, so ten are 50 bits: no less than the passkey's eight.
+ */
+export const SHORT_NPUB_CHARS = 10;
+
+/**
  * @param {string} did
- * @returns {string} the end of the DID, which is where it differs
+ * @returns {string} the end of the DID, which is where it differs; for a
+ *   Nostr key, the end of its `npub`, the form people know it by
  */
 export function shortDid(did) {
+	if (isNostrDid(did)) return npubFromId(did).slice(-SHORT_NPUB_CHARS);
 	return String(did).slice(-SHORT_DID_CHARS);
+}
+
+/**
+ * @param {string} did
+ * @returns {string} the DID as people know it: a Nostr key as its `npub`
+ */
+export function longDid(did) {
+	return isNostrDid(did) ? npubFromId(did) : did;
+}
+
+/**
+ * @param {string} did
+ * @returns {'passkey' | 'Nostr key'} what signed for it, in words
+ */
+export function keyKind(did) {
+	return isNostrDid(did) ? 'Nostr key' : 'passkey';
+}
+
+/**
+ * @param {unknown} did
+ * @returns {did is string}
+ */
+export function isNostrDid(did) {
+	return typeof did === 'string' && did.startsWith('did:nostr:');
 }
 
 /**
@@ -84,4 +119,28 @@ export function isPasskeyIdentity(identity) {
 		typeof (/** @type {any} */ (identity).id) === 'string' &&
 		/** @type {any} */ (identity).id.startsWith('did:')
 	);
+}
+
+/**
+ * @param {unknown} identity what OrbitDB resolved for an entry
+ * @returns {identity is { id: string, type: 'nostr' }}
+ */
+export function isNostrIdentity(identity) {
+	return (
+		identity != null &&
+		typeof identity === 'object' &&
+		/** @type {any} */ (identity).type === NOSTR &&
+		isNostrDid(/** @type {any} */ (identity).id)
+	);
+}
+
+/**
+ * The DID a reader can name an entry's author by: a passkey's or a Nostr
+ * key's. A key a browser made up names nobody.
+ *
+ * @param {unknown} identity what OrbitDB resolved for an entry
+ * @returns {string | null}
+ */
+export function authorDid(identity) {
+	return isPasskeyIdentity(identity) || isNostrIdentity(identity) ? identity.id : null;
 }

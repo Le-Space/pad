@@ -1,12 +1,12 @@
 <script>
 	/**
-	 * Who wrote something, as far as anyone can tell: a passkey's DID, short,
-	 * with the name its author gave -- or "anonymous".
+	 * Who wrote something, as far as anyone can tell: a passkey's DID or a
+	 * Nostr key's, short, with the name its author gave -- or "anonymous".
 	 *
 	 * The DID is what OrbitDB checked. The name is what the author typed, so it
 	 * stands in quotes, and a name without a passkey is not shown at all.
 	 */
-	import { authorHue, shortDid } from '$lib/identity/author.js';
+	import { authorHue, keyKind, longDid, shortDid } from '$lib/identity/author.js';
 
 	/** @type {{ did: string | null | undefined, name?: string | null }} undefined: not looked up yet */
 	let { did, name = null } = $props();
@@ -17,7 +17,7 @@
 {:else if did}
 	<span
 		class="inline-flex items-baseline gap-1"
-		title={`Checked: signed with the passkey ${did}.${name ? ' The name is what its author typed; anyone can type any name.' : ''}`}
+		title={`Checked: signed with the ${keyKind(did)} ${longDid(did)}.${name ? ' The name is what its author typed; anyone can type any name.' : ''}`}
 		data-testid="author"
 		data-did={did}
 		data-name={name ?? ''}
@@ -32,6 +32,8 @@
 	</span>
 {:else}
 	<span data-testid="author" data-did="" data-name=""
-		>anonymous<span class="sr-only"> (no passkey: nothing ties this to a person)</span></span
+		>anonymous<span class="sr-only">
+			(no passkey or Nostr key: nothing ties this to a person)</span
+		></span
 	>
 {/if}

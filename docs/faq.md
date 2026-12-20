@@ -166,5 +166,7 @@ Not yet. A Nostr identity provider for OrbitDB exists
 ([`@le-space/orbitdb-identity-provider-nostr`](https://github.com/Le-Space/orbitdb-identity-provider-nostr)).
 Before pad can offer it, the relay has to learn the new identity type, then
 every pad browser, and only then does the start card show "Use my Nostr key"
-to browsers with an extension. Open projects come first; private projects for
-Nostr users later.
+to browsers with an extension. Every pad browser now knows the type: text
+written under a Nostr key is checked like a passkey's, and shown with the end
+of the author's `npub` and a colour of their own. Open projects come first;
+private projects for Nostr users later.
