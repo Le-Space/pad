@@ -156,7 +156,6 @@ async function attach(base, target) {
 		onFiled: (hash) => heard.add(hash)
 	});
 	const stopWatching = onConnectionsChanged(() => onChange?.());
-	const relays = relayPeerIds();
 
 	// --- Letting members in (milestone 4, step 2) --------------------------
 	//
@@ -274,6 +273,8 @@ async function attach(base, target) {
 				(/** @type {{ remotePeer: string | null }} */ connection) => connection.remotePeer
 			)
 		);
+		// Asked each time: a relay found on Aleph comes later (net/aleph-relays.js).
+		const relays = relayPeerIds();
 		return {
 			relay: Array.from(relays).some((relay) => connected.has(relay)),
 			// The peers this project's log is exchanged with, without the relay.
@@ -443,7 +444,7 @@ async function attach(base, target) {
 		admit,
 		detach,
 		/** What the browser tests read besides. */
-		test: { heard, identityHash: /** @type {string} */ (identity.hash), relays }
+		test: { heard, identityHash: /** @type {string} */ (identity.hash) }
 	};
 	return session;
 }
@@ -508,13 +509,13 @@ function installTestHook({
 	dismiss,
 	members,
 	moved,
-	test: { heard, identityHash, relays }
+	test: { heard, identityHash }
 }) {
 	if (typeof window === 'undefined' || import.meta.env.VITE_E2E !== 'true') return;
 
 	/** @type {any} */ (window).__padE2E = {
 		getPeerId: () => peerId,
-		getRelayPeerIds: () => Array.from(relays),
+		getRelayPeerIds: () => Array.from(relayPeerIds()),
 		getConnections: describeConnections,
 		getPubsubState: describePubsub,
 		getWebRTCEnabled,

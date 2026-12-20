@@ -17,6 +17,7 @@ import { ping } from '@libp2p/ping';
 import { privateKeyFromProtobuf } from '@libp2p/crypto/keys';
 import { fromString as uint8ArrayFromString } from 'uint8arrays/from-string';
 import { getWebRTCEnabled } from './webrtc-settings.js';
+import { alephRelays, alephRelaysEnabled } from './aleph-relays.js';
 import {
 	parseBootstrapMultiaddrs,
 	selectValidBrowserBootstrapMultiaddrs
@@ -107,10 +108,12 @@ export async function createLibp2pConfig(privateKey = null) {
 	const relayBootstrapAddrs = selectValidBrowserBootstrapMultiaddrs(
 		parseBootstrapMultiaddrs(RELAY_BOOTSTRAP_ADDR.join(','))
 	);
-	if (relayBootstrapAddrs.length === 0) {
+	// The relays on Aleph, behind the one this build was made with: that one
+	// is gone after the relay is deployed again (aleph-relays.js).
+	const lookOnAleph = alephRelaysEnabled();
+	if (relayBootstrapAddrs.length === 0 && !lookOnAleph) {
 		throw new Error('No valid browser-dialable relay bootstrap multiaddresses are configured.');
 	}
-	const alephBootstrap = bootstrap({ list: relayBootstrapAddrs });
 	const webRTCEnabled = getWebRTCEnabled();
 
 	/** @type {any} */
@@ -183,7 +186,11 @@ export async function createLibp2pConfig(privateKey = null) {
 			identify: identify({ maxMessageSize: IDENTIFY_MAX_MESSAGE_SIZE }),
 			identifyPush: identifyPush(),
 			ping: ping({ timeout: 10_000 }),
-			bootstrap: alephBootstrap,
+			// @libp2p/bootstrap refuses an empty list.
+			...(relayBootstrapAddrs.length > 0
+				? { bootstrap: bootstrap({ list: relayBootstrapAddrs }) }
+				: {}),
+			...(lookOnAleph ? { alephRelays: alephRelays() } : {}),
 			autonat: autoNAT(),
 			...(webRTCEnabled ? { dcutr: dcutr() } : {}),
 			pubsub: gossipsub({

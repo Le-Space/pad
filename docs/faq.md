@@ -13,6 +13,15 @@ In the project's log: in the browsers that have the project open, in the
 browsers that chose to keep it, and on the relay, which keeps a copy so that a
 device that comes later still finds it. There is no other server.
 
+### What if the relay is gone?
+
+pad is built with one relay's address. When that relay is deployed again, it
+comes back under a new address, and pad looks for it where Le Space's relays
+announce themselves: on Aleph. It takes only a relay whose announcement Le
+Space's own accounts signed, dials it, and remembers it for the next start.
+Your text does not depend on any one relay: every browser that has the project
+keeps it too.
+
 ### What is the difference between an open and a private project?
 
 An **open project** is named by three words, like `coral-valle-mar`. Anyone

@@ -22,6 +22,7 @@ import * as dagJson from '@ipld/dag-json';
 import * as json from 'multiformats/codecs/json';
 import { sha512 } from 'multiformats/hashes/sha2';
 import { createLibp2pConfig, getRelayBootstrapAddrs } from '../net/libp2p-config.js';
+import { ALEPH_RELAY_TAG } from '../net/aleph-relays.js';
 import { normalizeDiscoveredMultiaddrs } from '../net/multiaddr-utils.js';
 import { getWebRTCEnabled, initializeWebRTCSetting } from '../net/webrtc-settings.js';
 import { createMemoryIdentities } from '../storage/memory-identities.js';
@@ -48,6 +49,8 @@ const relayReservationAttempts = new Map();
 const discoveredPeers = new Map();
 /** @type {ReturnType<typeof setInterval> | null} */
 let discoveryDialRetryInterval = null;
+/** The peer IDs of the relays found on Aleph since the node started. @type {Set<string>} */
+const relaysFoundOnAleph = new Set();
 
 /**
  * The stores for a session that asked to keep its sheets.
@@ -134,6 +137,7 @@ export async function startNode({ passkeyCredential = null, prfOutput } = {}) {
 	libp2p = await createLibp2p(await createLibp2pConfig());
 	peerId = libp2p.peerId.toString();
 	discoveredPeers.clear();
+	followRelaysFoundOnAleph();
 	setupPubsubDiscoveryAutoDial();
 	setupAutomaticRelayReservations();
 
@@ -233,17 +237,42 @@ export async function stopNode() {
 }
 
 /**
- * The peer IDs of the relays this build knows, read from their addresses.
+ * The peer IDs of the relays this browser knows: the ones this build was made
+ * with, read from their addresses, and the ones found on Aleph since
+ * (`net/aleph-relays.js`). Ask again for each answer: Aleph may name one later.
  *
  * @returns {Set<string>}
  */
 export function relayPeerIds() {
-	const ids = new Set();
+	const ids = new Set(relaysFoundOnAleph);
 	for (const addr of getRelayBootstrapAddrs()) {
 		const match = /\/p2p\/([^/]+)$/.exec(String(addr));
 		if (match) ids.add(match[1]);
 	}
 	return ids;
+}
+
+/** Note every relay the Aleph discovery announces, remembered or new. */
+function followRelaysFoundOnAleph() {
+	relaysFoundOnAleph.clear();
+	const note = (/** @type {string | undefined} */ id) => {
+		if (id) relaysFoundOnAleph.add(id);
+	};
+	libp2p?.services?.alephRelays?.addEventListener?.('peer', (/** @type {any} */ event) =>
+		note(event?.detail?.id?.toString?.())
+	);
+	// One announced while the node was still starting, before the line above:
+	// the discovery tagged it in the peer store when it announced it.
+	libp2p?.addEventListener?.('connection:open', async (/** @type {any} */ event) => {
+		const remote = event?.detail?.remotePeer;
+		if (!remote || !libp2p) return;
+		try {
+			const peer = await libp2p.peerStore.get(remote);
+			if (peer?.tags?.has?.(ALEPH_RELAY_TAG)) note(remote.toString());
+		} catch {
+			// Not in the peer store: not a relay found on Aleph either.
+		}
+	});
 }
 
 /**

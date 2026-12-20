@@ -224,6 +224,29 @@ in `project.js`, and `src/lib/ui/History.svelte`.
 `e2e/versions.spec.js` measures it over a direct connection between two
 browsers, and its last test with the relay as the only holder.
 
+## Finding a relay
+
+The deploy bakes in the address of the relay that answered then. A relay that
+is deployed again on Aleph comes back with a new peer ID and a new `*.2n6.me`
+name, and the baked address points nowhere until pad is built again. Two ways:
+
+- **A. Build pad again after every relay deploy.** Nothing new in the browser,
+  and every page still open, or cached, or opened from an old link to a CID,
+  is cut off until then.
+- **B. Look on Aleph when the baked relay does not answer** (taken). The relays
+  register there, signed. pad uses `alephBootstrapDiscovery` from
+  `@le-space/aleph-bootstrap`, as deContact does: the relays found are
+  remembered and dialled at once on the next start, and Aleph is asked again
+  when nothing is remembered, when what is remembered is six hours old, or
+  when none of it answers within ten seconds. Only registrations signed by one
+  of Le Space's two relay accounts count (`trustedOwnerAddresses`), and the
+  remembered ones are checked again on every load. What is remembered follows
+  the storage choice. Builds for development and the tests never look: they
+  have a relay of their own.
+
+A relay found this way counts as a relay everywhere pad asks
+(`relayPeerIds()`): in the status line, and in what the tests call "others".
+
 ## What "simple" leaves out
 
 Plain text. No formatting, no comments, no plugins, no chat. The two things a
@@ -232,9 +255,10 @@ pad is known for and that stay: the timeline (milestone 2) and author colours
 
 ## Decided
 
-| Decision           | Taken                              | When       |
-| ------------------ | ---------------------------------- | ---------- |
-| How text is merged | B, Yjs updates as log entries      | 2026-12-14 |
-| Logs               | one per project                    | 2026-12-14 |
-| Name and domain    | `pad`, `pad.le-space.de`           | 2026-12-14 |
-| Shared code        | copied, with a table of its origin | 2026-12-14 |
+| Decision                         | Taken                              | When       |
+| -------------------------------- | ---------------------------------- | ---------- |
+| How text is merged               | B, Yjs updates as log entries      | 2026-12-14 |
+| Logs                             | one per project                    | 2026-12-14 |
+| Name and domain                  | `pad`, `pad.le-space.de`           | 2026-12-14 |
+| Shared code                      | copied, with a table of its origin | 2026-12-14 |
+| Relay when the baked one is gone | B, found on Aleph, remembered      | 2026-12-20 |
