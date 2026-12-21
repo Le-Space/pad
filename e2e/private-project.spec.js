@@ -142,7 +142,7 @@ test.afterAll(async () => {
 test('a private project needs a passkey, and asks for it no more than an open one', async () => {
 	await alice.goto('/');
 	await expect(alice.getByTestId('start')).toBeVisible();
-	await alice.getByTestId('start-anonymous').check();
+	await alice.getByTestId('start-anonymous').click();
 	await expect(alice.getByTestId('start-kind-private')).toBeDisabled();
 
 	await answerStartCard(alice, {
@@ -264,7 +264,7 @@ test('on a browser that kept nothing, her passkey and the relay are enough', asy
 test('a passkey without PRF is told so before its identity is signed, and starts open projects', async () => {
 	await carol.goto('/');
 	await expect(carol.getByTestId('start')).toBeVisible();
-	await carol.getByTestId('start-passkey-create').check();
+	await carol.getByTestId('start-passkey-create').click();
 	await carol.getByTestId('start-kind-private').check();
 	// Kept: a passkey without PRF is found again only where this browser kept
 	// it, since finding it anew takes its PRF output.

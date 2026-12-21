@@ -23,6 +23,9 @@
 	} from '$lib/storage/storage-mode.js';
 	import StartCard from '$lib/ui/StartCard.svelte';
 	import { PrivateProjectNeedsPrf } from '$lib/private/needs-prf.js';
+	// Reads `window.nostr` and asks nothing; the rest of the provider is loaded
+	// with the node.
+	import { detectNostrSigner } from '@le-space/orbitdb-identity-provider-nostr';
 
 	// This app offers the choice, so everything it remembers follows it.
 	honourStorageChoice();
@@ -33,8 +36,10 @@
 	const NAME_STORAGE_KEY = 'pad.authorName';
 
 	let keep = $state(keptBefore);
-	/** @type {'none' | 'create' | 'use'} */
-	let who = $state('none');
+	/** Who writes: null until the start card's first step is answered. @type {'none' | 'create' | 'use' | 'nostr' | null} */
+	let who = $state(null);
+	/** Whether a Nostr extension is in the page. */
+	let nostr = $state(false);
 	/** What a new project is: open to whoever has its words, or private. @type {'open' | 'private'} */
 	let kind = $state('open');
 	let name = $state(recall(NAME_STORAGE_KEY) ?? '');
@@ -51,6 +56,11 @@
 
 	/** @type {any} The <passkey-step-dialog> on this page. */
 	let passkeyStepDialog;
+
+	onMount(() => {
+		// Extensions put `window.nostr` into the page at different moments.
+		void detectNostrSigner({ timeoutMs: 2000 }).then(({ available }) => (nostr = available));
+	});
 
 	onMount(() => {
 		// Test builds: the virtual authenticator needs no word in between, and
@@ -72,7 +82,7 @@
 	 */
 	const loadPasskey = () => import('$lib/identity/passkey.js');
 	$effect(() => {
-		if (who !== 'none') void loadPasskey();
+		if (who === 'create' || who === 'use') void loadPasskey();
 	});
 
 	/** @param {{ keep: boolean, fresh: boolean }} choice */
@@ -94,15 +104,19 @@
 						: kind === 'private'
 							? { newPrivate: true }
 							: { words: generateSpanishMnemonic() };
-			if ('newPrivate' in target && who === 'none') {
+			if (!('words' in target) && who === 'nostr') {
+				error = 'A private project needs a passkey: a Nostr key cannot give a key to seal it with.';
+				return;
+			}
+			if ('newPrivate' in target && who !== 'create' && who !== 'use') {
 				error =
 					'A private project needs a passkey: its key is sealed to the key the passkey gives.';
 				return;
 			}
 			const opened =
-				who === 'none'
-					? await openWith(target, null)
-					: await startWithPasskey(target, { askFirst: wiping });
+				who === 'create' || who === 'use'
+					? await startWithPasskey(target, { askFirst: wiping })
+					: await openWith(target, null, who === 'nostr' ? nostrSigner() : null);
 			if (!opened) return;
 			// Whoever starts a project writes its first sheet. Whoever opens one
 			// by its link waits for what is there.
@@ -156,16 +170,28 @@
 		});
 	}
 
+	/** The page's Nostr extension; asked nothing until the node starts. */
+	function nostrSigner() {
+		const signer = /** @type {any} */ (globalThis).nostr;
+		if (!signer) throw new Error('the Nostr extension is gone from this page. Reload it.');
+		return signer;
+	}
+
 	/**
 	 * @param {import('$lib/session.js').SessionTarget} target
 	 * @param {{ credential: any, name: string | null, prfOutput: Uint8Array | null } | null} passkey
+	 * @param {any} [nostrSigner] a NIP-07 signer, to write under its key; never with a passkey
 	 */
-	async function openWith(target, passkey) {
+	async function openWith(target, passkey, nostrSigner = null) {
 		const [{ openSession }, pad] = await Promise.all([
 			import('$lib/session.js'),
 			import('$lib/ui/Pad.svelte')
 		]);
-		const opened = await openSession(target, { onChange: () => (changes += 1), passkey });
+		const opened = await openSession(target, {
+			onChange: () => (changes += 1),
+			passkey,
+			nostrSigner
+		});
 		return { session: opened, Pad: pad.default };
 	}
 
@@ -195,7 +221,18 @@
 		/>
 	{/key}
 {:else}
-	<StartCard {link} bind:keep bind:who bind:name bind:kind {busy} {error} onStart={start} />
+	<StartCard
+		{link}
+		bind:keep
+		bind:who
+		bind:name
+		bind:kind
+		{nostr}
+		host={location.host}
+		{busy}
+		{error}
+		onStart={start}
+	/>
 {/if}
 
 <passkey-step-dialog bind:this={passkeyStepDialog} lang="en"></passkey-step-dialog>

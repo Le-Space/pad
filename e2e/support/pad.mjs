@@ -14,10 +14,13 @@ import { expect } from '@playwright/test';
  * Start a new project in this page.
  *
  * @param {Page} page
+ * @param {{ who?: 'anonymous' | 'nostr' }} [options] who writes: nobody, or the
+ *   page's Nostr extension
  * @returns {Promise<{ hash: string, words: string, sheet: string }>} its link and its first sheet
  */
-export async function startProject(page) {
+export async function startProject(page, { who = 'anonymous' } = {}) {
 	await page.goto('/');
+	await page.getByTestId(`start-${who}`).click();
 	await page.getByTestId('start-new').click();
 	await opened(page);
 	// The address names the first sheet as soon as it exists.
@@ -32,9 +35,11 @@ export async function startProject(page) {
  *
  * @param {Page} page
  * @param {string} hash `#pad=…`, with or without a sheet
+ * @param {{ who?: 'anonymous' | 'nostr' }} [options]
  */
-export async function openProject(page, hash) {
+export async function openProject(page, hash, { who = 'anonymous' } = {}) {
 	await page.goto(`/${hash}`);
+	await page.getByTestId(`start-${who}`).click();
 	await page.getByTestId('start-open').click();
 	await opened(page);
 }
@@ -43,11 +48,15 @@ export async function openProject(page, hash) {
  * Answer the start card, with or without a passkey, and wait for the project.
  *
  * @param {Page} page on the start card already
- * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use', name?: string,
+ * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use' | 'nostr', name?: string,
  *   keep?: boolean, kind?: 'open' | 'private', button: 'start-new' | 'start-open' }} choice
  */
 export async function answerStartCard(page, { who, name, keep, kind, button }) {
-	await page.getByTestId(`start-${who}`).check();
+	// The first step: who writes. The rest is on the second. A spec that is
+	// there already (it chose before, or a start failed) goes back first.
+	const change = page.getByTestId('start-change-who');
+	if (await change.isVisible()) await change.click();
+	await page.getByTestId(`start-${who}`).click();
 	if (name != null) await page.getByTestId('start-name').fill(name);
 	// After the passkey: without one, a private project cannot be chosen.
 	if (kind != null) await page.getByTestId(`start-kind-${kind}`).check();

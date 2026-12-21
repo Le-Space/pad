@@ -48,9 +48,10 @@ that a new device does not wait for a project's whole history.
   what the entries before it fold to. Restoring one appends entries and
   rewrites nothing.
 - **An author** is a passkey's DID, checked with every entry, and the name its
-  owner typed, which is not; or "anonymous" without a passkey. The key that
-  signs is derived from the passkey and held in memory only, so every session
-  asks the passkey again.
+  owner typed, which is not; or a Nostr key, named by its `npub`, in open
+  projects; or "anonymous" without either. The key that signs is derived from
+  the passkey, or vouched for by the Nostr extension, and held in memory only,
+  so every session asks again.
 - **A colour** follows Yjs's client IDs back to the entries that wrote under
   them. A client ID used by more than one author is nobody's, and its text
   has no colour.
