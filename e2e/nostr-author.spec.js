@@ -1,15 +1,15 @@
 // What this measures: entries written under a Nostr key, as the other
-// browsers and the relay take them in. pad does not offer Nostr on its start
-// card yet; every browser has to know the type before it does.
+// browsers and the relay take them in.
 //
-// Nadia writes through a stand-in for a Nostr extension: a NIP-07 signer in
-// software, in the test's own process, that approves every request. Olga reads
-// without a passkey. Then both leave, and Pia opens the link in a fresh
+// Nadia picks "Use my Nostr key" on the start card, with a stand-in for a
+// Nostr extension: a NIP-07 signer in software, in the test's own process,
+// that approves every request. Olga reads without a passkey. Then both leave, and Pia opens the link in a fresh
 // browser: what she gets came from the relay, which keeps a project only if it
 // can check its entries.
 import { expect, test } from '@playwright/test';
 import { idFromPubkey, npubFromId } from '@le-space/orbitdb-identity-provider-nostr';
 import { createSoftwareSigner } from '@le-space/orbitdb-identity-provider-nostr/testing';
+import { withNostrExtension } from './support/nostr.mjs';
 import {
 	ask,
 	connectionsToOthers,
@@ -29,8 +29,6 @@ const TEXT = 'Nadia wrote this with her Nostr key.';
 const signer = createSoftwareSigner();
 const did = idFromPubkey(signer.pubkey);
 const npub = npubFromId(did);
-/** How many statements the stand-in signed. */
-let signed = 0;
 
 /** @type {import('@playwright/test').BrowserContext[]} */
 const contexts = [];
@@ -40,27 +38,6 @@ let nadia;
 let olga;
 /** @type {{ hash: string, sheet: string }} */
 let project;
-
-/**
- * Put a stand-in for a Nostr extension on the page, before anything of it
- * loads. The page reaches the signer through two functions the test exposes.
- *
- * @param {Page} page
- */
-async function withNostrExtension(page) {
-	await page.exposeFunction('__padE2ENostrGetPublicKey', () => signer.getPublicKey());
-	await page.exposeFunction('__padE2ENostrSignEvent', (/** @type {any} */ template) => {
-		signed += 1;
-		return signer.signEvent(template);
-	});
-	await page.addInitScript(() => {
-		const page = /** @type {any} */ (window);
-		page.__padE2ENostr = {
-			getPublicKey: () => page.__padE2ENostrGetPublicKey(),
-			signEvent: (/** @type {any} */ template) => page.__padE2ENostrSignEvent(template)
-		};
-	});
-}
 
 /** @param {import('@playwright/test').Browser} browser */
 async function newPage(browser) {
@@ -87,11 +64,12 @@ test('a browser writing as a Nostr key is named by its npub in every browser', a
 	browser
 }) => {
 	nadia = await newPage(browser);
-	await withNostrExtension(nadia);
-	project = await startProject(nadia);
-	expect((await ask(nadia, 'getMe')).did).toBe(did);
-	// One statement for the session, and nothing asked again for each entry.
-	expect(signed).toBe(1);
+	const asked = await withNostrExtension(nadia, { signer });
+	project = await startProject(nadia, { who: 'nostr', name: 'Nadia' });
+	expect(await ask(nadia, 'getMe')).toMatchObject({ did, name: 'Nadia' });
+	// The key once, one statement for the session, and nothing asked again
+	// for each entry.
+	expect(asked).toEqual({ getPublicKey: 1, signEvent: 1 });
 
 	await ask(nadia, 'settled');
 	await type(nadia, TEXT);
@@ -107,17 +85,22 @@ test('a browser writing as a Nostr key is named by its npub in every browser', a
 	await expect.poll(() => markedForNadia(olga)).toBe(TEXT);
 	await expect(
 		olga.locator(`.cm-content .author-mark[data-author="${did}"]`).first()
-	).toHaveAttribute('title', `${npub.slice(-10)}: written with this Nostr key`);
+	).toHaveAttribute('title', `“Nadia” ${npub.slice(-10)}: written with this Nostr key`);
 
 	// And in the versions of the sheet.
 	await olga.getByTestId('history-open').click();
 	const author = olga.getByTestId('version').first().getByTestId('author');
 	await expect(author).toHaveAttribute('data-did', did);
+	// The name she typed travels with her entries, unchecked; the key is what is checked.
+	await expect(author).toHaveAttribute('data-name', 'Nadia');
 	await expect(author.getByTestId('author-short')).toHaveText(npub.slice(-10));
-	await expect(author).toHaveAttribute('title', `Checked: signed with the Nostr key ${npub}.`);
+	await expect(author).toHaveAttribute(
+		'title',
+		`Checked: signed with the Nostr key ${npub}. The name is what its author typed; anyone can type any name.`
+	);
 	await olga.getByTestId('history-close').click();
 
-	expect(signed).toBe(1);
+	expect(asked).toEqual({ getPublicKey: 1, signEvent: 1 });
 });
 
 test('the relay keeps it, and a browser that comes after everybody left gets it from there', async ({

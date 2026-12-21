@@ -247,6 +247,29 @@ name, and the baked address points nowhere until pad is built again. Two ways:
 A relay found this way counts as a relay everywhere pad asks
 (`relayPeerIds()`): in the status line, and in what the tests call "others".
 
+## Who writes: the start card
+
+The start card asks who writes before anything else. Three layouts were drawn
+when Nostr came:
+
+- **A. One more line** on the card as it was: a radio button "Use my Nostr
+  key" below the passkey choices. Smallest change; the card stays long.
+- **B. Buttons first** (taken). The first step is only who writes: "Use my
+  passkey", "Create a passkey", "Use my Nostr key" when an extension is in
+  the page, and "Continue without identity". The second step is the name
+  (with a passkey or a Nostr key, unchecked either way), the project (open or
+  private), what to keep, the notice of what is public, and the button that
+  starts. Shortest first screen.
+- **C. A card for each way**, with what it can do (open, private). Clearest
+  about the limits, the most to read.
+
+The extension is found by reading `window.nostr` for two seconds
+(`detectNostrSigner`), which asks it nothing. Nothing on the first step leads
+to a prompt: a passkey or an extension is asked only after the button on the
+second step. A Nostr key opens open projects only, so on a private project's
+link its button is shown and disabled, and a private new project stays
+unavailable after choosing it.
+
 ## What "simple" leaves out
 
 Plain text. No formatting, no comments, no plugins, no chat. The two things a
@@ -262,3 +285,4 @@ pad is known for and that stay: the timeline (milestone 2) and author colours
 | Name and domain                  | `pad`, `pad.le-space.de`           | 2026-12-14 |
 | Shared code                      | copied, with a table of its origin | 2026-12-14 |
 | Relay when the baked one is gone | B, found on Aleph, remembered      | 2026-12-20 |
+| Start card with Nostr            | B, who writes first, as buttons    | 2026-12-21 |

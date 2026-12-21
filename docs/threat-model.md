@@ -9,7 +9,8 @@ then, then what each milestone changes.
 > writing with a passkey, every version saying whose passkey signed it, each
 > author's text in their colour, the identity documents travelling beside the
 > entries, and private projects whose creator lets members in. This page describes
-> that, and changes in the same pull request as the code it describes. The
+> that, and writing with a Nostr key in open projects. It changes in the same
+> pull request as the code it describes. The
 > table at the end says what the later steps are planned to change; none of
 > that is built.
 
@@ -30,6 +31,7 @@ security@le-space.de.
 | The author key      | Without a passkey: a software key OrbitDB generates. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. With a passkey: below. |
 | A passkey's DID     | The passkey's own public key, written as `did:key:…`. Public: it stands beside every entry its owner writes, in every project on this address.                                                          |
 | The signing key     | Derived from the passkey's PRF output, so one passkey gives one key on every device. Held in the page's memory only, in both storage choices, and asked from the passkey again every session.           |
+| A Nostr key         | Stays in the browser extension. pad gets its public key, shown as the `npub`, and one signed statement per session: that a key made in this tab writes as it in `pad.le-space.de`. Public, like a DID.  |
 | The author's name   | What its author typed on the start card. It travels in every entry they write: in an open project readable by the relay and by anyone with the link, in a private one sealed. Nothing checks it.        |
 | A private project   | Its entries sealed with AES-GCM under a project key. Its address is in the link and is no secret; it says where the ciphertext is.                                                                      |
 | The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches each member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                          |
@@ -131,7 +133,17 @@ security@le-space.de.
   again, once if this browser kept its public part, three times if not.
 - **A prompt you did not ask for.** The passkey is asked only after a click on
   the start card. Each later prompt is announced first, with what it is for,
-  and starts only from your click.
+  and starts only from your click. A Nostr extension, too, is asked nothing
+  before the click that starts: pad finds it by reading `window.nostr`.
+- **Writing under somebody else's Nostr key.** A Nostr identity names a key
+  made in the tab, and a statement signed by the Nostr key says that this key
+  writes as it, in `pad.le-space.de` and nowhere else: every pad browser and
+  the relay check both signatures, and pad refuses a statement made for
+  another app. The tab's key is held in memory only, so a copied browser
+  profile writes as nobody. The statement does not expire; it is worth
+  something only together with that key. Not covered: an extension that
+  signs without asking (one told to allow pad always does), or one that is
+  itself compromised. A Nostr key opens no private project.
 - **Being announced by reading.** A browser sends the identity document it
   signs with, on the project's topic, only once it has written an entry there:
   from then on its entries name that document anyway. A browser that only

@@ -162,11 +162,22 @@ privately to security@le-space.de.
 
 ### Can I sign in with Nostr?
 
-Not yet. A Nostr identity provider for OrbitDB exists
-([`@le-space/orbitdb-identity-provider-nostr`](https://github.com/Le-Space/orbitdb-identity-provider-nostr)).
-Before pad can offer it, the relay has to learn the new identity type, then
-every pad browser, and only then does the start card show "Use my Nostr key"
-to browsers with an extension. Every pad browser now knows the type: text
-written under a Nostr key is checked like a passkey's, and shown with the end
-of the author's `npub` and a colour of their own. Open projects come first;
-private projects for Nostr users later.
+Yes, for open projects. With a Nostr extension in the browser (Alby, nos2x and
+others that follow NIP-07), the start card shows "Use my Nostr key". pad
+finds the extension by looking for `window.nostr`, which asks it nothing.
+After the click on "Start" or "Open", the extension asks twice: for your
+public key, and to sign one statement, that this browser writes as you in
+`pad.le-space.de`. Your Nostr key stays in the extension. The key this browser
+writes with is made for the session and held in memory only, so the statement
+is asked for again after every reload, unless you tell the extension to allow
+it for pad.
+
+Every pad browser and the relay check a Nostr author like a passkey: an entry
+counts only with a valid signature by the browser key the statement vouches
+for, and only in pad. Others see the end of your `npub`, a colour of your
+own, and the name you typed on the start card, if any: like a passkey user's,
+it travels with your entries and nothing checks it. The identity provider is
+[`@le-space/orbitdb-identity-provider-nostr`](https://github.com/Le-Space/orbitdb-identity-provider-nostr).
+
+Private projects need a passkey for now: their key is sealed to a key the
+passkey gives (PRF), and a Nostr extension can give none.

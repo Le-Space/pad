@@ -4,7 +4,7 @@
 	 * Nostr key's, short, with the name its author gave -- or "anonymous".
 	 *
 	 * The DID is what OrbitDB checked. The name is what the author typed, so it
-	 * stands in quotes, and a name without a passkey is not shown at all.
+	 * stands in quotes, and a name without a passkey or a Nostr key is not shown at all.
 	 */
 	import { authorHue, keyKind, longDid, shortDid } from '$lib/identity/author.js';
 

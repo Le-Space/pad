@@ -70,7 +70,7 @@ test.afterAll(async () => {
 test('nothing asks for a passkey before somebody clicks', async () => {
 	await alice.goto('/');
 	await expect(alice.getByTestId('start')).toBeVisible();
-	await alice.getByTestId('start-passkey-create').check();
+	await alice.getByTestId('start-passkey-create').click();
 	await expect(alice.getByTestId('start-name')).toBeVisible();
 	// Choosing a passkey loads what it needs; it does not ask yet.
 	await alice.waitForTimeout(1_500);

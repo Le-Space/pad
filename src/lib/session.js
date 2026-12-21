@@ -47,23 +47,23 @@ import * as Y from 'yjs';
 /** Project keys made in this tab, for the browser tests only. @type {string[]} */
 const keysMadeHere = [];
 
-/** The stand-in for a Nostr extension that a browser test put on the page. */
-function testNostrSigner() {
-	if (import.meta.env.VITE_E2E !== 'true') return null;
-	/** @type {any} */
-	const page = globalThis;
-	return page.__padE2ENostr ?? null;
-}
-
 /**
  * @param {SessionTarget} target
- * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null, prfOutput?: Uint8Array | null } | null }} [options]
- *   the passkey, with its PRF output if the start read it; the session wipes those bytes
+ * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null, prfOutput?: Uint8Array | null } | null, nostr?: { signer: any, name: string | null } | null }} [options]
+ *   the passkey, with its PRF output if the start read it; the session wipes those bytes.
+ *   Or `nostr`: the page's NIP-07 extension, to write under its key, asked for the public
+ *   key and one statement as the node starts, and only for an open project; with the
+ *   name typed beside it.
  */
-export async function openSession(target, { onChange, passkey = null } = {}) {
-	// The browser tests write as a Nostr key through a stand-in for the
-	// extension. The start card does not offer it yet, so nothing else can.
-	const nostrSigner = passkey ? null : testNostrSigner();
+export async function openSession(target, { onChange, passkey = null, nostr = null } = {}) {
+	const nostrSigner = nostr?.signer ?? null;
+	if (passkey && nostrSigner)
+		throw new Error('a session writes as a passkey or a Nostr key, not both');
+	// A private project's key is sealed to a passkey's agreement key; a Nostr
+	// key gives none (decision 6 of the Nostr study: open projects first).
+	if (nostrSigner && !('words' in target)) {
+		throw new Error('a private project needs a passkey, not a Nostr key');
+	}
 	let node;
 	try {
 		node = await startNode({
@@ -82,13 +82,13 @@ export async function openSession(target, { onChange, passkey = null } = {}) {
 	// documents, and one may come over gossipsub (identity-documents.js).
 	const carried = createCarriedDocuments();
 	withCarriedIdentityDocuments(node.orbitdb.identities, carried);
-	// Who this browser writes as. A name only with a passkey: without one,
-	// entries say "anonymous", whatever was typed, and a Nostr key is named by
-	// its npub alone until the start card offers it.
+	// Who this browser writes as. A name only beside a key that is checked:
+	// without a passkey or a Nostr key, entries say "anonymous", whatever was
+	// typed.
 	const me = isPasskeyIdentity(identity)
 		? { did: identity.id, name: cleanName(passkey?.name) }
 		: isNostrIdentity(identity)
-			? { did: identity.id, name: null }
+			? { did: identity.id, name: cleanName(nostr?.name) }
 			: { did: null, name: null };
 	// The key that opens this member's grants, from the same PRF output as the
 	// signing key. Derived, then the output is wiped; held for this tab only.

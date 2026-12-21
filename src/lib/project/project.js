@@ -120,7 +120,7 @@ const RETRY_MS = 2_000;
  * @param {(error: unknown) => void} [options.onError]
  * @param {number} [options.pauseMs] how long typing has to rest before an entry is written
  * @param {number} [options.atLatestMs] how long typing without a rest may delay an entry
- * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey
+ * @param {string | null} [options.authorName] the name this browser's entries carry; only with a passkey or a Nostr key
  * @param {() => unknown} [options.beforeFirstWrite] awaited once, before this browser's first entry
  * @param {(address: string, helpers: { signedByCreator: (entry: any) => Promise<boolean> }) => import('./codec.js').Codec} [options.codecFor]
  *   how entries are written and read, once the address is known; as they are, by default
@@ -545,8 +545,8 @@ export async function openProject(
 	}
 
 	/**
-	 * The name each passkey last gave on a sheet, as far as its signers are
-	 * read: what a tooltip says beside the DID.
+	 * The name each passkey or Nostr key last gave on a sheet, as far as its
+	 * signers are read: what a tooltip says beside the DID.
 	 *
 	 * @param {string} sheet
 	 * @returns {Map<string, string>} DID to name

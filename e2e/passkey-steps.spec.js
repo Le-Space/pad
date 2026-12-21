@@ -62,7 +62,7 @@ test('creating a passkey announces the second and the third prompt', async ({ br
 	const { context, page } = await pageWithSteps(browser);
 	try {
 		await page.goto('/');
-		await page.getByTestId('start-passkey-create').check();
+		await page.getByTestId('start-passkey-create').click();
 		await page.getByTestId('start-new').click();
 
 		await answerPrompt(page, 2, 3, 'continue');
@@ -85,7 +85,7 @@ test('stopping between two prompts asks nothing more, and a second try starts cl
 	const { context, page } = await pageWithSteps(browser);
 	try {
 		await page.goto('/');
-		await page.getByTestId('start-passkey-create').check();
+		await page.getByTestId('start-passkey-create').click();
 		await page.getByTestId('start-new').click();
 
 		await answerPrompt(page, 2, 3, 'cancel');
@@ -98,7 +98,8 @@ test('stopping between two prompts asks nothing more, and a second try starts cl
 
 		// The passkey is on the authenticator, and this browser kept nothing
 		// of it: finding it again takes three prompts.
-		await page.getByTestId('start-passkey-use').check();
+		await page.getByTestId('start-change-who').click();
+		await page.getByTestId('start-passkey-use').click();
 		await page.getByTestId('start-new').click();
 		await answerPrompt(page, 2, 3, 'continue');
 		await answerPrompt(page, 3, 3, 'continue');
