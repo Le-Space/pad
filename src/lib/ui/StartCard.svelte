@@ -45,6 +45,8 @@
 
 	/** Whether who writes has a passkey, which a private project needs. */
 	const withPasskey = $derived(who === 'create' || who === 'use');
+	/** Whether who writes has a key that is checked, and so a name that travels beside it. */
+	const withKey = $derived(withPasskey || who === 'nostr');
 	// A private project needs a passkey: without one, the choice goes back.
 	$effect(() => {
 		if (!withPasskey && kind === 'private') kind = 'open';
@@ -199,7 +201,7 @@
 						What you write says “anonymous”.
 					{/if}
 				</p>
-				{#if withPasskey}
+				{#if withKey}
 					<label class="mt-3 block">
 						<span class="text-heading">Your name</span>
 						<span class="text-faint">(may stay empty)</span>
@@ -213,8 +215,9 @@
 					</label>
 					<p class="mt-2 text-faint">
 						The name travels with everything you write, and everyone with the link reads it. Anyone
-						could type the same name; what is checked is your passkey. A passkey made here works on
-						this address only.
+						could type the same name; what is checked is your {who === 'nostr'
+							? 'Nostr key'
+							: 'passkey'}.{withPasskey ? ' A passkey made here works on this address only.' : ''}
 					</p>
 				{/if}
 			</div>

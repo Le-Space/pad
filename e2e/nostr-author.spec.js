@@ -65,8 +65,8 @@ test('a browser writing as a Nostr key is named by its npub in every browser', a
 }) => {
 	nadia = await newPage(browser);
 	const asked = await withNostrExtension(nadia, { signer });
-	project = await startProject(nadia, { who: 'nostr' });
-	expect((await ask(nadia, 'getMe')).did).toBe(did);
+	project = await startProject(nadia, { who: 'nostr', name: 'Nadia' });
+	expect(await ask(nadia, 'getMe')).toMatchObject({ did, name: 'Nadia' });
 	// The key once, one statement for the session, and nothing asked again
 	// for each entry.
 	expect(asked).toEqual({ getPublicKey: 1, signEvent: 1 });
@@ -85,14 +85,19 @@ test('a browser writing as a Nostr key is named by its npub in every browser', a
 	await expect.poll(() => markedForNadia(olga)).toBe(TEXT);
 	await expect(
 		olga.locator(`.cm-content .author-mark[data-author="${did}"]`).first()
-	).toHaveAttribute('title', `${npub.slice(-10)}: written with this Nostr key`);
+	).toHaveAttribute('title', `“Nadia” ${npub.slice(-10)}: written with this Nostr key`);
 
 	// And in the versions of the sheet.
 	await olga.getByTestId('history-open').click();
 	const author = olga.getByTestId('version').first().getByTestId('author');
 	await expect(author).toHaveAttribute('data-did', did);
+	// The name she typed travels with her entries, unchecked; the key is what is checked.
+	await expect(author).toHaveAttribute('data-name', 'Nadia');
 	await expect(author.getByTestId('author-short')).toHaveText(npub.slice(-10));
-	await expect(author).toHaveAttribute('title', `Checked: signed with the Nostr key ${npub}.`);
+	await expect(author).toHaveAttribute(
+		'title',
+		`Checked: signed with the Nostr key ${npub}. The name is what its author typed; anyone can type any name.`
+	);
 	await olga.getByTestId('history-close').click();
 
 	expect(asked).toEqual({ getPublicKey: 1, signEvent: 1 });

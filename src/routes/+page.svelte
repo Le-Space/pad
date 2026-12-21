@@ -116,7 +116,7 @@
 			const opened =
 				who === 'create' || who === 'use'
 					? await startWithPasskey(target, { askFirst: wiping })
-					: await openWith(target, null, who === 'nostr' ? nostrSigner() : null);
+					: await openWith(target, null, who === 'nostr' ? withNostr() : null);
 			if (!opened) return;
 			// Whoever starts a project writes its first sheet. Whoever opens one
 			// by its link waits for what is there.
@@ -170,19 +170,25 @@
 		});
 	}
 
-	/** The page's Nostr extension; asked nothing until the node starts. */
-	function nostrSigner() {
+	/**
+	 * The page's Nostr extension, asked nothing until the node starts, and the
+	 * name typed beside it.
+	 */
+	function withNostr() {
 		const signer = /** @type {any} */ (globalThis).nostr;
 		if (!signer) throw new Error('the Nostr extension is gone from this page. Reload it.');
-		return signer;
+		const typed = name.trim();
+		if (typed) remember(NAME_STORAGE_KEY, typed);
+		return { signer, name: typed || null };
 	}
 
 	/**
 	 * @param {import('$lib/session.js').SessionTarget} target
 	 * @param {{ credential: any, name: string | null, prfOutput: Uint8Array | null } | null} passkey
-	 * @param {any} [nostrSigner] a NIP-07 signer, to write under its key; never with a passkey
+	 * @param {{ signer: any, name: string | null } | null} [nostr] a NIP-07 signer, to write
+	 *   under its key, and the name beside it; never with a passkey
 	 */
-	async function openWith(target, passkey, nostrSigner = null) {
+	async function openWith(target, passkey, nostr = null) {
 		const [{ openSession }, pad] = await Promise.all([
 			import('$lib/session.js'),
 			import('$lib/ui/Pad.svelte')
@@ -190,7 +196,7 @@
 		const opened = await openSession(target, {
 			onChange: () => (changes += 1),
 			passkey,
-			nostrSigner
+			nostr
 		});
 		return { session: opened, Pad: pad.default };
 	}

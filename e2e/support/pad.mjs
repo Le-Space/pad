@@ -14,13 +14,14 @@ import { expect } from '@playwright/test';
  * Start a new project in this page.
  *
  * @param {Page} page
- * @param {{ who?: 'anonymous' | 'nostr' }} [options] who writes: nobody, or the
- *   page's Nostr extension
+ * @param {{ who?: 'anonymous' | 'nostr', name?: string }} [options] who writes:
+ *   nobody, or the page's Nostr extension under the name given
  * @returns {Promise<{ hash: string, words: string, sheet: string }>} its link and its first sheet
  */
-export async function startProject(page, { who = 'anonymous' } = {}) {
+export async function startProject(page, { who = 'anonymous', name } = {}) {
 	await page.goto('/');
 	await page.getByTestId(`start-${who}`).click();
+	if (name != null) await page.getByTestId('start-name').fill(name);
 	await page.getByTestId('start-new').click();
 	await opened(page);
 	// The address names the first sheet as soon as it exists.

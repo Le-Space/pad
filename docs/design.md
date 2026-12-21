@@ -256,9 +256,10 @@ when Nostr came:
   key" below the passkey choices. Smallest change; the card stays long.
 - **B. Buttons first** (taken). The first step is only who writes: "Use my
   passkey", "Create a passkey", "Use my Nostr key" when an extension is in
-  the page, and "Continue without identity". The second step is the project
-  (open or private), what to keep, the notice of what is public, and the
-  button that starts. Shortest first screen.
+  the page, and "Continue without identity". The second step is the name
+  (with a passkey or a Nostr key, unchecked either way), the project (open or
+  private), what to keep, the notice of what is public, and the button that
+  starts. Shortest first screen.
 - **C. A card for each way**, with what it can do (open, private). Clearest
   about the limits, the most to read.
 

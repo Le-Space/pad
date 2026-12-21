@@ -174,8 +174,9 @@ it for pad.
 
 Every pad browser and the relay check a Nostr author like a passkey: an entry
 counts only with a valid signature by the browser key the statement vouches
-for, and only in pad. Others see the end of your `npub` and a colour of your
-own; there is no name to type. The identity provider is
+for, and only in pad. Others see the end of your `npub`, a colour of your
+own, and the name you typed on the start card, if any: like a passkey user's,
+it travels with your entries and nothing checks it. The identity provider is
 [`@le-space/orbitdb-identity-provider-nostr`](https://github.com/Le-Space/orbitdb-identity-provider-nostr).
 
 Private projects need a passkey for now: their key is sealed to a key the

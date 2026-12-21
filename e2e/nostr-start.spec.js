@@ -44,9 +44,11 @@ test('with an extension: offered for open projects, and asked nothing before the
 	await page.getByTestId('start-nostr').click();
 	const chosen = page.getByTestId('start-who-chosen');
 	await expect(chosen).toHaveAttribute('data-who', 'nostr');
-	// It names the app its statement is for, and asks for no name.
+	// It names the app its statement is for, and a name may travel beside the key.
 	await expect(chosen).toContainText(new URL(page.url()).host);
-	await expect(page.getByTestId('start-name')).toHaveCount(0);
+	await expect(page.getByTestId('start-name')).toBeVisible();
+	await expect(chosen).toContainText('what is checked is your Nostr key.');
+	await expect(chosen).not.toContainText('A passkey made here');
 	await expect(page.getByTestId('start-kind-private')).toBeDisabled();
 	await page.waitForTimeout(1_500);
 	expect(asked).toEqual({ getPublicKey: 0, signEvent: 0 });
