@@ -26,6 +26,7 @@
 	// Reads `window.nostr` and asks nothing; the rest of the provider is loaded
 	// with the node.
 	import { detectNostrSigner } from '@le-space/orbitdb-identity-provider-nostr';
+	import { nostrWritesHere } from '$lib/identity/nostr-apps.js';
 
 	// This app offers the choice, so everything it remembers follows it.
 	honourStorageChoice();
@@ -38,7 +39,7 @@
 	let keep = $state(keptBefore);
 	/** Who writes: null until the start card's first step is answered. @type {'none' | 'create' | 'use' | 'nostr' | null} */
 	let who = $state(null);
-	/** Whether a Nostr extension is in the page. */
+	/** Whether a Nostr extension is in the page, and its key can write from here. */
 	let nostr = $state(false);
 	/** What a new project is: open to whoever has its words, or private. @type {'open' | 'private'} */
 	let kind = $state('open');
@@ -58,6 +59,9 @@
 	let passkeyStepDialog;
 
 	onMount(() => {
+		// Off pad's own host, a gateway's copy of it for one, every pad browser
+		// would refuse what a Nostr key writes, so the card does not offer it.
+		if (!nostrWritesHere()) return;
 		// Extensions put `window.nostr` into the page at different moments.
 		void detectNostrSigner({ timeoutMs: 2000 }).then(({ available }) => (nostr = available));
 	});

@@ -144,6 +144,22 @@ security@le-space.de.
   something only together with that key. Not covered: an extension that
   signs without asking (one told to allow pad always does), or one that is
   itself compromised. A Nostr key opens no private project.
+- **Another site getting a statement that names pad.** The page that asks
+  writes the statement, not the extension, so any site can ask for one that
+  lets its own key write as you in `pad.le-space.de`. With the usual prompt
+  the extension shows the sentence, naming pad: approve it on pad only. A
+  site you told the extension to allow always gets one without a prompt.
+  And Alby signs a bare 32-byte value when a site asks (`signSchnorr`),
+  showing only that site and a hex number: a site you enabled in Alby can
+  have pad's statement signed this way, and nothing on the prompt says so.
+  No checker can tell such a statement from yours. It does not expire and
+  cannot be withdrawn: that site writes as you in open projects for good,
+  though in no private one. So never approve a "sign schnorr" request, and
+  let the extension always allow no site but pad.
+- **A Nostr key on another host.** A statement names the host it was signed
+  on, and pad accepts only `pad.le-space.de`. On any other copy of pad, an
+  IPFS gateway's for one, the start card does not offer a Nostr key: every
+  pad browser would refuse what it writes.
 - **Being announced by reading.** A browser sends the identity document it
   signs with, on the project's topic, only once it has written an entry there:
   from then on its entries name that document anyway. A browser that only

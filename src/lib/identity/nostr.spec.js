@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { Identities, KeyStore, MemoryStorage } from '@orbitdb/core';
 import { OrbitDBNostrIdentityProviderFunction } from '@le-space/orbitdb-identity-provider-nostr';
 import { createSoftwareSigner } from '@le-space/orbitdb-identity-provider-nostr/testing';
-import { PAD_APP, acceptedApps, nostrProvider, registerNostrAuthors } from './nostr.js';
+import {
+	PAD_APP,
+	acceptedApps,
+	nostrProvider,
+	nostrWritesHere,
+	registerNostrAuthors
+} from './nostr.js';
 import { authorDid } from './author.js';
 
 async function identities() {
@@ -18,6 +24,35 @@ describe('the apps whose statements pad accepts', () => {
 		expect(acceptedApps('localhost:5173')).toEqual(
 			import.meta.env.DEV ? [PAD_APP, 'localhost:5173'] : [PAD_APP]
 		);
+		expect(acceptedApps('localhost:5173', false)).toEqual([PAD_APP]);
+		expect(acceptedApps('localhost:5173', true)).toEqual([PAD_APP, 'localhost:5173']);
+	});
+});
+
+describe('where a Nostr key can write', () => {
+	const gateway = 'bafybeih5j67b6lev2x32vr65ytrvedwvcfvufnd2sabt65qx54rqfnzzaq.ipfs.dweb.link';
+
+	it('is pad.le-space.de only, in the build people use', () => {
+		expect(nostrWritesHere(PAD_APP, false)).toBe(true);
+		expect(nostrWritesHere(gateway, false)).toBe(false);
+		expect(nostrWritesHere('localhost:5173', false)).toBe(false);
+		expect(nostrWritesHere('', false)).toBe(false);
+		expect(nostrWritesHere(undefined, false)).toBe(false);
+	});
+
+	it('is also the host a build for development is served from', () => {
+		expect(nostrWritesHere('localhost:5173', true)).toBe(true);
+		expect(nostrWritesHere(PAD_APP, true)).toBe(true);
+	});
+
+	it('is checked before the extension is asked anything', () => {
+		const asked = { getPublicKey: 0, signEvent: 0 };
+		const signer = {
+			getPublicKey: async () => (asked.getPublicKey += 1),
+			signEvent: async () => (asked.signEvent += 1)
+		};
+		expect(() => nostrProvider(signer, '')).toThrow(/writes in pad on pad\.le-space\.de/);
+		expect(asked).toEqual({ getPublicKey: 0, signEvent: 0 });
 	});
 });
 

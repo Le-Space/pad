@@ -162,15 +162,22 @@ privately to security@le-space.de.
 
 ### Can I sign in with Nostr?
 
-Yes, for open projects. With a Nostr extension in the browser (Alby, nos2x and
-others that follow NIP-07), the start card shows "Use my Nostr key". pad
-finds the extension by looking for `window.nostr`, which asks it nothing.
-After the click on "Start" or "Open", the extension asks twice: for your
-public key, and to sign one statement, that this browser writes as you in
+Yes, for open projects, on `pad.le-space.de`. With a Nostr extension in the
+browser (Alby, nos2x and others that follow NIP-07), the start card shows "Use
+my Nostr key". pad finds the extension by looking for `window.nostr`, which
+asks it nothing. On another copy of pad, an IPFS gateway's for one, the card
+does not offer it: the statement would name that host, and pad accepts only
+its own. After the click on "Start" or "Open", the extension asks twice: for
+your public key, and to sign one statement, that this browser writes as you in
 `pad.le-space.de`. Your Nostr key stays in the extension. The key this browser
 writes with is made for the session and held in memory only, so the statement
 is asked for again after every reload, unless you tell the extension to allow
 it for pad.
+
+Approve that statement on `pad.le-space.de` only, and never a request to "sign
+schnorr", which Alby shows as a hex number: another site can get a statement
+for pad either way, and it lets that site write as you in open projects for
+good. The [threat model](threat-model.md) says more.
 
 Every pad browser and the relay check a Nostr author like a passkey: an entry
 counts only with a valid signature by the browser key the statement vouches
