@@ -26,7 +26,7 @@ passkey loses it. What that means, and what each milestone changes:
 | [2](https://github.com/Le-Space/pad/issues/2) | Versions, and restoring one, from the OrbitDB log                        |
 | [3](https://github.com/Le-Space/pad/issues/3) | A passkey as identity: who wrote what                                    |
 | [4](https://github.com/Le-Space/pad/issues/4) | Encryption                                                               |
-| [5](https://github.com/Le-Space/pad/issues/5) | Archiving on Aleph                                                       |
+| [5](https://github.com/Le-Space/pad/issues/5) | Archiving on Aleph, on Filecoin or in a file                             |
 
 Open beside them: [checkpoints](https://github.com/Le-Space/pad/issues/6), so
 that a new device does not wait for a project's whole history.
