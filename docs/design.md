@@ -264,9 +264,11 @@ when Nostr came:
   about the limits, the most to read.
 
 The extension is found by reading `window.nostr` for two seconds
-(`detectNostrSigner`), which asks it nothing. Nothing on the first step leads
-to a prompt: a passkey or an extension is asked only after the button on the
-second step. A Nostr key opens open projects only, so on a private project's
+(`detectNostrSigner`), which asks it nothing, and only on a host whose
+statements pad accepts: `pad.le-space.de`, and in a build for development the
+host it is served from. Elsewhere the button is not shown. Nothing on the
+first step leads to a prompt: a passkey or an extension is asked only after
+the button on the second step. A Nostr key opens open projects only, so on a private project's
 link its button is shown and disabled, and a private new project stays
 unavailable after choosing it.
 
