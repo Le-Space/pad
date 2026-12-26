@@ -163,8 +163,8 @@ importers:
         specifier: 16.3.0
         version: 16.3.0
       orbitdb-relay:
-        specifier: 0.12.4
-        version: 0.12.4(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2)
+        specifier: 0.12.5
+        version: 0.12.5(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2)
       playwright:
         specifier: 1.61.1
         version: 1.61.1
@@ -1117,9 +1117,9 @@ packages:
     resolution: {integrity: sha512-VBaCe2VHQ0qniCzEd6PiHSy74eYWenLvVtvaQMejEnctPLPWUN3Y9mozQ9N2XGXf8o6a0w6/Ud6S/7ydJS5umA==}
     engines: {node: '>=22.0.0'}
 
-  '@orbitdb/identity-provider-did@1.0.2':
-    resolution: {integrity: sha512-EJERefUKOSzi0e1SpznGqHOJ0FR64jskfmEFoHLc9IE9tdw9eckrI0XMY+LkhpHpPKclTApgz2MAbYNVwfVJFg==}
-    engines: {node: '>=16.0.0'}
+  '@orbitdb/identity-provider-did@1.0.3-c9d7d4b.0':
+    resolution: {integrity: sha512-rIwYfjeQZrfNEN4Kq2RrVVWLopKpzCMGzwUuDi/Ij9FUEqgNTWx8p2U99YQFy/KNR8/NBfUZdjmoHQGPfWyKdA==}
+    engines: {node: '>=20.0.0'}
 
   '@peculiar/asn1-asym-key@2.11.1':
     resolution: {integrity: sha512-YtXR0FbDtjHuNGvWXD4HFE7th5xYwG67O+ApDH/FZsjj5MOrWHzDvqwZ1vm6uFUJtMAkUDcF6VMPGOJ5gnLyUA==}
@@ -3477,8 +3477,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.12.4:
-    resolution: {integrity: sha512-datMIAEw9TaRi6SVF8RiNwCevJr+o6FsGzRUcjsvqqbIph+PeZ288GLuxZCHb8rnOn0ufGuAHpXO9gKA3Lu5EQ==}
+  orbitdb-relay@0.12.5:
+    resolution: {integrity: sha512-fM9aSnZ+FAiQFgfiL2IlHPgUB7/r0VZQT4Fu59tZm9irtHHwqLi7tY9wX2mA6aiQ6mxSCjCqTSnG/0qENK5EVQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6270,7 +6270,7 @@ snapshots:
       timeout-abort-controller: 3.0.0
       uint8arrays: 6.1.1
 
-  '@orbitdb/identity-provider-did@1.0.2':
+  '@orbitdb/identity-provider-did@1.0.3-c9d7d4b.0':
     dependencies:
       dids: 4.0.4
       uint8arrays: 4.0.10
@@ -8962,7 +8962,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.12.4(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2):
+  orbitdb-relay@0.12.5(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.7
@@ -9000,7 +9000,7 @@ snapshots:
       '@multiformats/multiaddr': 13.0.3
       '@multiformats/multiaddr-matcher': 1.8.0
       '@orbitdb/core': 4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb)
-      '@orbitdb/identity-provider-did': 1.0.2
+      '@orbitdb/identity-provider-did': 1.0.3-c9d7d4b.0
       blockstore-level: 4.0.1
       datastore-level: 13.0.1
       dotenv: 16.6.1
