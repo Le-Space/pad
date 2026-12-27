@@ -108,8 +108,15 @@ security@le-space.de.
   looking for.
 - **Leaving traces after a session, in memory mode.** Text, blocks and the
   author key live in memory; a reload starts with a fresh key.
-- **Text that tries to become code.** A sheet and its title are shown as text,
-  never as markup.
+- **Text that tries to become code.** A sheet and its title are shown as text.
+  The live preview of a sheet's Markdown puts styles on that text and adds
+  three things of its own: a bullet, a box to tick, and an arrow behind a link.
+  HTML in a sheet stays the characters it is, and a picture's address loads
+  nothing.
+- **A link that runs something.** Only `https:`, `http:` and `mailto:`
+  addresses get an arrow to open them. Any other address, `javascript:` among
+  them, stays text. The page that opens learns neither who opened it nor from
+  which project.
 - **An entry that is no entry.** Anyone may append anything. What is not a
   version 1 entry, names no valid sheet, carries more than 256 KiB or is no
   Yjs update is skipped, and the sheets stay as they were.
@@ -295,6 +302,11 @@ one.
   skipped is still stored and fetched, and a valid one may be large: one entry
   is bounded, a sheet and a project are not. A new device verifies every entry
   before it shows text. The relay limits connections and requests per IP.
+- **A link that says one thing and leads to another.** Whoever can write can
+  write `[your bank](https://somewhere.else)`, and the live preview shows the
+  words. The arrow behind them names the real address when you point at it, and
+  so does the Markdown view. Look before you open one in a project strangers
+  can write in.
 - **Taking something back.** A sentence you deleted is gone from the sheet and
   still in its versions, where anyone with the link reads it, in every copy
   others hold. That stays true with encryption, for everyone who has the key.

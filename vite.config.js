@@ -31,6 +31,11 @@ export default defineConfig({
 	// Vite reload a running unit test.
 	optimizeDeps: {
 		include: [
+			'@codemirror/lang-markdown',
+			'@codemirror/language',
+			'@codemirror/state',
+			'@codemirror/view',
+			'y-codemirror.next',
 			'@le-space/orbitdb-identity-provider-webauthn-did/vault',
 			'@le-space/orbitdb-identity-provider-webauthn-did/vault/handover'
 		]

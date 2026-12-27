@@ -82,7 +82,7 @@
 	data-testid="start"
 >
 	<h1 class="text-3xl font-semibold text-heading">pad</h1>
-	<p class="mt-1 text-text">Sheets of plain text, written together.</p>
+	<p class="mt-1 text-text">Sheets of formatted text, written together.</p>
 
 	{#if link.words}
 		<p class="mt-5 text-heading">

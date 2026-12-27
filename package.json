@@ -1,6 +1,6 @@
 {
 	"name": "pad",
-	"description": "Sheets of plain text, written together in the browser. Peer to peer on OrbitDB, libp2p and Yjs.",
+	"description": "Sheets of Markdown, written together in the browser. Peer to peer on OrbitDB, libp2p and Yjs.",
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
@@ -31,6 +31,8 @@
 		"@chainsafe/libp2p-noise": "17.0.0",
 		"@chainsafe/libp2p-yamux": "8.0.1",
 		"@codemirror/commands": "6.11.2",
+		"@codemirror/lang-markdown": "6.5.3",
+		"@codemirror/language": "6.13.1",
 		"@codemirror/state": "6.7.6",
 		"@codemirror/view": "6.44.3",
 		"@helia/bitswap": "4.0.20",

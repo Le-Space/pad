@@ -161,6 +161,24 @@ which must print 3.
   why a forger, and the test hook `forgeUnder`, set the client ID only after
   reading the sheet in. A test that forges any other way forges nothing.
 
+## Markdown
+
+- **The text is the only truth.** The live preview (`src/lib/editor/live-preview.js`)
+  is decorations over the sheet's `Y.Text`; it never dispatches a change, except
+  the one character of a box somebody ticks. A view that has to write to the
+  text to show it breaks versions, author colours and the other readers.
+- **A command changes signs, never words** (`src/lib/editor/commands.js`).
+  Replacing a line to format it would make whoever pressed the button its
+  author; `commands.spec.js` checks who owns what afterwards.
+- **No HTML from a sheet.** Text reaches the page as text, a class, or one of
+  the three widgets. A link's address goes through `safeHref`, and only what it
+  returns is ever an `href`.
+- **Use `markdownLanguage`, not `markdown()`,** from `@codemirror/lang-markdown`.
+  The function brings the HTML, CSS and JavaScript parsers into the bundle.
+- **Lines open and close only when the mouse button is up.** Otherwise the
+  signs that appear under a click move the text, and the click selects the
+  wrong words.
+
 ## Private projects
 
 - **Sealing goes through one seam, the codec** (`src/lib/project/codec.js`).
