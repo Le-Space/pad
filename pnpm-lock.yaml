@@ -163,8 +163,8 @@ importers:
         specifier: 16.3.0
         version: 16.3.0
       orbitdb-relay:
-        specifier: 0.12.5
-        version: 0.12.5(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2)
+        specifier: 0.12.6
+        version: 0.12.6(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2)
       playwright:
         specifier: 1.61.1
         version: 1.61.1
@@ -3477,8 +3477,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.12.5:
-    resolution: {integrity: sha512-fM9aSnZ+FAiQFgfiL2IlHPgUB7/r0VZQT4Fu59tZm9irtHHwqLi7tY9wX2mA6aiQ6mxSCjCqTSnG/0qENK5EVQ==}
+  orbitdb-relay@0.12.6:
+    resolution: {integrity: sha512-Y1K45krzAx5UXJ3byB/3wyaidQ/n4/qifmtDr8N8WMSdM+5oIm0Uw8LPNTarz8HCmhubwUdFYYC9HCaekdrp1Q==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -8962,7 +8962,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.12.5(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2):
+  orbitdb-relay@0.12.6(react-native@0.89.0(@babel/core@7.29.19)(react@19.3.1))(typescript@5.9.2):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.7
