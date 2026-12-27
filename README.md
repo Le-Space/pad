@@ -9,8 +9,8 @@ holding the text.
 > looked at and restored, and a passkey to write with: every version says whose
 > passkey signed it, and each author's text has their colour. A private project
 > is sealed, and its creator lets members in on request and removes them, which
-> moves the project to a new key. The archive is still to come. Every push to `main` is tested, published to Aleph IPFS and linked
-> to <https://pad.le-space.de>.
+> moves the project to a new key. Every push to `main` is tested, published to
+> Aleph IPFS and linked to <https://pad.le-space.de>.
 
 **Everything written into an open project is public and editable by anyone
 who has or guesses its three words.** A private project is sealed; losing its
@@ -26,10 +26,12 @@ passkey loses it. What that means, and what each milestone changes:
 | [2](https://github.com/Le-Space/pad/issues/2) | Versions, and restoring one, from the OrbitDB log                        |
 | [3](https://github.com/Le-Space/pad/issues/3) | A passkey as identity: who wrote what                                    |
 | [4](https://github.com/Le-Space/pad/issues/4) | Encryption                                                               |
-| [5](https://github.com/Le-Space/pad/issues/5) | Archiving on Aleph, on Filecoin or in a file                             |
 
 Open beside them: [checkpoints](https://github.com/Le-Space/pad/issues/6), so
 that a new device does not wait for a project's whole history.
+
+Not planned for now: [an archive outside the browser](https://github.com/Le-Space/pad/issues/5),
+on Aleph, on Filecoin or in a file.
 
 ## How it works
 
