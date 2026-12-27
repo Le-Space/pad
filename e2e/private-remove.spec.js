@@ -186,6 +186,9 @@ test('Bob’s page, still on the old project, says it moved and takes him there 
 	await expect(moved).toHaveAttribute('data-follows', 'true', { timeout: 90_000 });
 	// Read, and written no more.
 	await expect(bob.getByTestId('sheet-text')).toHaveAttribute('contenteditable', 'false');
+	// What is only read is not formatted either, but looked at in both views.
+	await expect(bob.getByTestId('format-bold')).toHaveCount(0);
+	await expect(bob.getByTestId('view-markdown')).toBeVisible();
 	await expect(bob.getByTestId('add-sheet')).toHaveCount(0);
 
 	await bob.getByTestId('moved-follow').click();

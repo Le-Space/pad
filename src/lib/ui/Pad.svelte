@@ -147,6 +147,17 @@
 		remember(COLOURS_STORAGE_KEY, showColours ? 'on' : 'off');
 	}
 
+	// The same for how a sheet is shown: a choice of this reader, on every
+	// sheet. The text is the same in both views.
+	const VIEW_STORAGE_KEY = 'pad.sheetView';
+	/** @type {'live' | 'markdown'} */
+	let sheetView = $state(recall(VIEW_STORAGE_KEY) === 'markdown' ? 'markdown' : 'live');
+	/** @param {'live' | 'markdown'} view */
+	function showAs(view) {
+		sheetView = view;
+		remember(VIEW_STORAGE_KEY, view);
+	}
+
 	/** Who owns each stretch of the sheet on screen. */
 	function coloursOfActive() {
 		if (!active) return [];
@@ -584,6 +595,8 @@
 						names={() => (active ? project.namesOn(active.id) : new Map())}
 						{showColours}
 						{changes}
+						view={sheetView}
+						onView={showAs}
 					/>
 				{/key}
 			{:else}

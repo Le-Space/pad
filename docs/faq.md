@@ -37,6 +37,15 @@ relay, and anyone else who has the link, get ciphertext.
 That it exists, which passkeys write in it, when, how often and roughly how
 much. Not the text, not the sheet titles, not the names people write under.
 
+### Can I format text?
+
+Yes. A sheet is Markdown, and pad shows it formatted while you write: headings,
+bold, italic, lists, tasks to tick, quotes, links and code. The buttons above
+the sheet write the signs for you, and so do ⌘B, ⌘I, ⌘E and ⌘K (Ctrl on
+Windows and Linux). The line you are on shows its signs; **Markdown** at the
+top right shows all of them. That switch is yours alone: others keep the view
+they chose, and the text is the same.
+
 ### Can I take something back once it is written?
 
 No. Every save stays in the log as a version. You can restore an older

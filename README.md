@@ -1,8 +1,8 @@
 # pad
 
-Sheets of plain text, written together in the browser. Peer to peer: OrbitDB
-over libp2p, with Yjs merging what two people type at once, and no server
-holding the text.
+Sheets of Markdown, written together in the browser and shown formatted. Peer
+to peer: OrbitDB over libp2p, with Yjs merging what two people type at once,
+and no server holding the text.
 
 > **Status: milestone 4.** A project with several sheets behind a
 > link, two browsers writing on it together, every save a version that can be
@@ -111,7 +111,8 @@ commit `dc4ae8d`:
   its replication
 - [Yjs](https://github.com/yjs/yjs): merging text
 - [CodeMirror](https://codemirror.net) with
-  [y-codemirror.next](https://github.com/yjs/y-codemirror.next): the text field
+  [y-codemirror.next](https://github.com/yjs/y-codemirror.next): the text
+  field, and the Markdown in it
 - [Helia](https://github.com/ipfs/helia) and
   [libp2p](https://github.com/libp2p/js-libp2p): blocks and connections
 - [orbitdb-relay](https://github.com/NiKrause/orbitdb-relay): the relay that

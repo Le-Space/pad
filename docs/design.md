@@ -171,12 +171,14 @@ shared by every entry (`src/lib/project/write-set.js`).
 | The log, in both directions | `src/lib/project/project.js` |
 | The node                    | `src/lib/p2p/node.js`        |
 | The editor                  | `src/lib/ui/Editor.svelte`   |
+| Markdown, shown and written | `src/lib/editor/`            |
 
 Decided while building:
 
-- **The editor is CodeMirror 6 with `y-codemirror.next`**, used as a plain
-  text field and without an awareness channel. Author colours (milestone 3)
-  need coloured ranges, which a `<textarea>` cannot draw.
+- **The editor is CodeMirror 6 with `y-codemirror.next`**, without an
+  awareness channel. Author colours (milestone 3) need coloured ranges, which a
+  `<textarea>` cannot draw. It began as a plain text field; since 2026-12-27 it
+  shows Markdown formatted ([below](#markdown-formatted-while-it-is-written)).
 - **An entry is written at a pause in typing**: 0.4 s after the last
   keystroke, and no later than 2 s after the first. A title and the text
   typed right after it are one entry.
@@ -274,9 +276,38 @@ unavailable after choosing it.
 
 ## What "simple" leaves out
 
-Plain text. No formatting, no comments, no plugins, no chat. The two things a
-pad is known for and that stay: the timeline (milestone 2) and author colours
-(milestone 3).
+No comments, no plugins, no chat. The two things a pad is known for and that
+stay: the timeline (milestone 2) and author colours (milestone 3). Formatting
+was left out too, until 2026-12-27.
+
+## Markdown, formatted while it is written
+
+A sheet is still one text, and that text is Markdown. What changed is how it
+is shown. Each reader chooses, for themselves and on every sheet:
+
+| View         | What it shows                                                                    |
+| ------------ | -------------------------------------------------------------------------------- |
+| Live preview | headings, bold, lists, tasks, links; the signs only on the line the cursor is on |
+| Markdown     | the text as it is stored, with every sign                                        |
+
+**Why not an editor that stores rich text.** Tiptap and Milkdown keep a
+document as a tree (`Y.XmlFragment`), pad keeps a text (`Y.Text`). Moving over
+would mean converting every sheet that exists and building versions, restore
+and author colours a second time. Switching between the two on one sheet would
+convert it back and forth while others write in it. One text with several views
+has none of that: the view is decoration, and nothing it does reaches the log.
+
+**A button writes signs, never words.** Making somebody's sentence bold inserts
+two signs before and two after it. The sentence stays theirs, in the colours
+and in the versions (`src/lib/editor/commands.js`).
+
+**No HTML is made from a sheet**, because others write it. What the preview
+adds to the text is a class, a bullet, a box or a link's arrow
+(`src/lib/editor/live-preview.js`).
+
+Not there yet: a view that never shows a sign, tables, pictures, and versions
+shown formatted. A picture from elsewhere would need the policy opened, and
+would tell its server who reads the sheet.
 
 ## Decided
 
@@ -288,3 +319,4 @@ pad is known for and that stay: the timeline (milestone 2) and author colours
 | Shared code                      | copied, with a table of its origin | 2026-12-14 |
 | Relay when the baked one is gone | B, found on Aleph, remembered      | 2026-12-20 |
 | Start card with Nostr            | B, who writes first, as buttons    | 2026-12-21 |
+| Formatting                       | Markdown, one text, several views  | 2026-12-27 |
