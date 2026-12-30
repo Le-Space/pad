@@ -48,6 +48,9 @@ import * as Y from 'yjs';
 /** Project keys made in this tab, for the browser tests only. @type {string[]} */
 const keysMadeHere = [];
 
+/** The digits of the pairing that waits, for the browser tests only. @type {string | null} */
+let contactsCode = null;
+
 /**
  * @param {SessionTarget} target
  * @param {{ onChange?: () => void, passkey?: { credential: any, name: string | null, prfOutput?: Uint8Array | null } | null, nostr?: { signer: any, name: string | null } | null }} [options]
@@ -100,12 +103,13 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
 	const own =
 		me.did && passkey?.prfOutput ? await openOwnStore(passkey.prfOutput, node.helia) : null;
 	passkey?.prfOutput?.fill(0);
+	const contacts = own && me.did ? contactsOf(node.libp2p, own, me.did, passkey?.credential) : null;
 	if ('newPrivate' in target && !agreementKey) {
 		await stopNode();
 		throw new PrivateProjectNeedsPrf();
 	}
 	const session = await attach(
-		{ node, identity, carried, me, agreementKey, own, onChange, names: new Map() },
+		{ node, identity, carried, me, agreementKey, own, contacts, onChange, names: new Map() },
 		target
 	);
 	installTestHook(session);
@@ -124,11 +128,43 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
  *   me: { did: string | null, name: string | null },
  *   agreementKey: { publicKey: Uint8Array, privateKey: CryptoKey } | null,
  *   own: import('./own/own.js').OwnStore | null,
+ *   contacts: ReturnType<typeof contactsOf> | null,
  *   onChange?: () => void,
  *   names: Map<string, string>
- * }} Base `own`: this passkey's own store, null without a PRF output. The last item: the names members gave when they asked, by DID, for
- *   the list of members; kept in this tab only, and across a move
+ * }} Base `own`: this passkey's own store, null without a PRF output. `contacts`: its
+ *   connection to an address book, made when it is first asked for; null where `own` is. `names`:
+ *   the names members gave when they asked, by DID, for the list of members; kept in this tab
+ *   only, and across a move
  */
+
+/**
+ * The connection to the passkey's address book. Loaded and made by the first
+ * call, which has to come from a click: it opens the store all devices share,
+ * and that is visible to other peers.
+ *
+ * @param {any} libp2p
+ * @param {import('./own/own.js').OwnStore} own
+ * @param {string} did
+ * @param {{ rawCredentialId: Uint8Array }} credential
+ * @returns {() => Promise<import('./contacts/contacts.js').Contacts>}
+ */
+function contactsOf(libp2p, own, did, credential) {
+	const make = async () => {
+		const [{ openContacts }, { passkeyProof }] = await Promise.all([
+			import('./contacts/contacts.js'),
+			import('./contacts/passkey-proof.js')
+		]);
+		return openContacts({ libp2p, shared: own.shared, did, sign: passkeyProof(credential) });
+	};
+	/** @type {ReturnType<typeof make> | null} */
+	let made = null;
+	return () =>
+		(made ??= make().catch((error) => {
+			// Its code did not load, offline for instance: the next click tries again.
+			made = null;
+			throw error;
+		}));
+}
 
 /**
  * One project, opened on a node that runs, and everything this browser does
@@ -138,7 +174,8 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
  * @param {SessionTarget} target
  */
 async function attach(base, target) {
-	const { node, identity, carried, me, agreementKey, own, onChange, names: askedAs } = base;
+	const { node, identity, carried, me, agreementKey, own, contacts, onChange } = base;
+	const askedAs = base.names;
 	/** @type {import('./private/key-ring.js').KeyRing | null} */
 	let ring = null;
 	const pubsub = node.libp2p.services.pubsub;
@@ -446,6 +483,8 @@ async function attach(base, target) {
 		me,
 		/** What this passkey keeps for itself, in no project; null without a PRF output. */
 		own,
+		/** The connection to this passkey's address book, made on the first call; null where `own` is. */
+		contacts,
 		project,
 		status,
 		access,
@@ -526,6 +565,7 @@ function installTestHook({
 	peerId,
 	me,
 	own,
+	contacts,
 	project,
 	access,
 	creator,
@@ -596,6 +636,17 @@ function installTestHook({
 			(await own?.shared.shelf(shelf).get(name)) ?? null,
 		sharedArrived: (/** @type {number} */ timeoutMs) => own?.shared.arrived({ timeoutMs }),
 		getSharedLog: async () => (await own?.shared.describe()) ?? null,
+		// The address book: `onCode` cannot cross into the page, so the digits
+		// are read from `getContactsCode` while the pairing waits.
+		getPairing: async () => (await contacts?.())?.pairing(),
+		pairContacts: async (/** @type {string} */ text) => {
+			contactsCode = null;
+			return (await contacts?.())?.pair(text, { onCode: (code) => (contactsCode = code) });
+		},
+		getContactsCode: () => contactsCode,
+		visitContacts: async () => (await contacts?.())?.visit(),
+		getContactsApps: async () => (await contacts?.())?.apps(),
+		disconnectContacts: async () => (await contacts?.())?.disconnect(),
 		getVersions: (/** @type {string} */ id) =>
 			project.versions(id).map(({ hash, at, author, restores, name, carried }) => ({
 				hash,

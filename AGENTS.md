@@ -254,6 +254,32 @@ both have the shape `@le-space/ucep` takes as a store.
   deletes it. The labels keys are derived under are fixed: changing one empties
   every store.
 
+## The address book
+
+`src/lib/contacts/` asks a person's address book over UCEP's `contacts`
+extension (`session.contacts`, null where `session.own` is; made on the first
+call). No page uses it yet.
+
+- **Sign-in or nothing.** A grant without a secret belongs to a peer ID, and
+  pad's is gone after a reload. `pair` reads the manifest first and refuses an
+  address book that does not offer sign-in, before anybody is asked to sign.
+- **Never call `consumer.start()`.** It asks every peer that offers an extension
+  for its manifest, and pad's node meets strangers.
+- **Only the grant is stored**, in `own.shared`. The statement of the day names
+  this session's peer ID and stays in the library's memory.
+- **Count the prompts.** Two for a pairing, none for `visit()`, one for the first
+  `apps()` or `disconnect()` of a page. Each needs a click before it;
+  `passkeyProof` has a hook ahead of every prompt.
+- **Ask for a permission when something uses it**, not before. The list is
+  `SCOPES` in `contacts.js`.
+- **What comes back is untrusted.** `appsAnswerOf` leaves out an entry that breaks
+  a rule of the extension's document; nothing is paired or called because an
+  answer named it.
+- **An error is told by its kind** (`problem.js`). A failed dial has no `code`,
+  which means "away".
+- The browser test's address book is a peer in the test's process
+  (`e2e/support/address-book.mjs`), so the path is the relay's circuit.
+
 ## Security rules that are already decided
 
 - Cryptography through WebCrypto first. No direct `@noble/*` import as a new
