@@ -31,6 +31,7 @@ import { createKeyRing } from './private/key-ring.js';
 import { makeGrant, newProjectKey, ownAgreementKey } from './private/sealing.js';
 import { makeMoved } from './private/moved.js';
 import { PrivateProjectNeedsPrf } from './private/needs-prf.js';
+import { openOwnStore } from './own/sealed-store.js';
 import { accessCode, makeRequest, readRequest, requestTopic } from './private/access-request.js';
 import { hearRequests, keepAsking } from './private/requests.js';
 import * as dagCbor from '@ipld/dag-cbor';
@@ -94,13 +95,15 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
 	// signing key. Derived, then the output is wiped; held for this tab only.
 	const agreementKey =
 		me.did && passkey?.prfOutput ? await ownAgreementKey(passkey.prfOutput) : null;
+	// What this person keeps for themselves, sealed under the same passkey.
+	const own = me.did && passkey?.prfOutput ? await openOwnStore(passkey.prfOutput) : null;
 	passkey?.prfOutput?.fill(0);
 	if ('newPrivate' in target && !agreementKey) {
 		await stopNode();
 		throw new PrivateProjectNeedsPrf();
 	}
 	const session = await attach(
-		{ node, identity, carried, me, agreementKey, onChange, names: new Map() },
+		{ node, identity, carried, me, agreementKey, own, onChange, names: new Map() },
 		target
 	);
 	installTestHook(session);
@@ -118,9 +121,10 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
  *   carried: ReturnType<typeof createCarriedDocuments>,
  *   me: { did: string | null, name: string | null },
  *   agreementKey: { publicKey: Uint8Array, privateKey: CryptoKey } | null,
+ *   own: import('./own/sealed-store.js').OwnStore | null,
  *   onChange?: () => void,
  *   names: Map<string, string>
- * }} Base the last item: the names members gave when they asked, by DID, for
+ * }} Base `own`: this passkey's own store, null without a PRF output. The last item: the names members gave when they asked, by DID, for
  *   the list of members; kept in this tab only, and across a move
  */
 
@@ -132,7 +136,7 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
  * @param {SessionTarget} target
  */
 async function attach(base, target) {
-	const { node, identity, carried, me, agreementKey, onChange, names: askedAs } = base;
+	const { node, identity, carried, me, agreementKey, own, onChange, names: askedAs } = base;
 	/** @type {import('./private/key-ring.js').KeyRing | null} */
 	let ring = null;
 	const pubsub = node.libp2p.services.pubsub;
@@ -311,6 +315,7 @@ async function attach(base, target) {
 
 	async function close() {
 		await detach();
+		await own?.close();
 		await stopNode();
 	}
 
@@ -434,6 +439,8 @@ async function attach(base, target) {
 	const session = {
 		peerId: node.peerId,
 		me,
+		/** What this passkey keeps for itself, in no project; null without a PRF output. */
+		own,
 		project,
 		status,
 		access,
@@ -513,6 +520,7 @@ function bytesToBase64(bytes) {
 function installTestHook({
 	peerId,
 	me,
+	own,
 	project,
 	access,
 	creator,
@@ -568,6 +576,12 @@ function installTestHook({
 		getSheets: () => project.sheets.list(),
 		getText: (/** @type {string} */ id) => project.sheets.get(id)?.text.toString() ?? null,
 		getMe: () => ({ ...me }),
+		hasOwnStore: () => own !== null,
+		keepOwn: (/** @type {string} */ shelf, /** @type {string} */ name, /** @type {any} */ value) =>
+			own?.shelf(shelf).set(name, value),
+		getOwn: async (/** @type {string} */ shelf, /** @type {string} */ name) =>
+			(await own?.shelf(shelf).get(name)) ?? null,
+		ownOutlivesPage: () => own?.outlivesPage(),
 		getVersions: (/** @type {string} */ id) =>
 			project.versions(id).map(({ hash, at, author, restores, name, carried }) => ({
 				hash,

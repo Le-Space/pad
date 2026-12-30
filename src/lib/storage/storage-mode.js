@@ -124,6 +124,9 @@ export async function createLogStorages() {
 	return { headsStorage, indexStorage };
 }
 
+/** The database `own/sealed-store.js` keeps one person's sealed records in. */
+export const OWN_STORE_DATABASE = 'pad/own';
+
 /**
  * Every IndexedDB database this app can have written, by name prefix.
  *
@@ -132,9 +135,10 @@ export async function createLogStorages() {
  * The second prefix is OrbitDB's own default `./orbitdb`, which earlier builds
  * wrote to whatever the user had picked — a browser that ran this app before
  * the storage choice existed still has those, and "delete what was written"
- * has to mean them too.
+ * has to mean them too. The third is a database this app opens itself, by that
+ * very name.
  */
-const OWNED_DATABASE_PREFIXES = ['level-js-pad/', 'level-js-orbitdb/'];
+const OWNED_DATABASE_PREFIXES = ['level-js-pad/', 'level-js-orbitdb/', OWN_STORE_DATABASE];
 
 /**
  * Delete what a persistent session wrote.

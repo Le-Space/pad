@@ -37,6 +37,7 @@ security@le-space.de.
 | The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches each member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                          |
 | The agreement key   | Derived from the passkey's PRF output, like the signing key, and held in memory only. Its public half goes into a request and the grants; its private half opens them.                                  |
 | A request           | Name, DID and public agreement key of someone asking to be let in, signed. Sent live over gossipsub on the project's own topic, to whoever subscribes there; stored nowhere.                            |
+| Your own store      | What pad keeps for one passkey, in no project: for connections to other apps; nothing is written yet. AES-GCM, key from the passkey's PRF output, sealed on disk and in memory. Never replicated.       |
 | Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                       |
 | The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                          |
 
@@ -318,6 +319,11 @@ one.
   author key of a browser that writes without a passkey. Whoever copies the profile has the
   project and can write as that browser. A passkey's signing key is not kept,
   so nobody writes as the passkey without it.
+  Your own store is on the device too, sealed: without the passkey the copy
+  shows how many records there are, how large each one is and which belong
+  together, not what they say or what they are called. Somebody who can write
+  to the profile can take records away or put an older one back, and pad does
+  not notice.
 - **Losing the project.** In memory mode nothing survives a reload on your
   side; the project exists only as long as a relay or another peer holds it.
   "Saved" means written to this browser's log, and "Relay connected" that a

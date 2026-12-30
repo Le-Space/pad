@@ -11,7 +11,15 @@
 /** @type {Map<string, string>} */
 export const session = new Map();
 
+/**
+ * The records of `own/sealed-store.js`, by shelf: sealed here as on the device.
+ *
+ * @type {Map<string, Map<string, { iv: Uint8Array, ct: Uint8Array }>>}
+ */
+export const sealedRecords = new Map();
+
 /** Everything this tab is holding, dropped. */
 export function forgetSession() {
 	session.clear();
+	sealedRecords.clear();
 }

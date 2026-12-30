@@ -230,6 +230,18 @@ which must print 3.
   address builds its controller from the registry, not from what the caller
   passes.
 
+## What a passkey keeps for itself
+
+`src/lib/own/sealed-store.js` is the one place for data that belongs to a
+person and to no project (`session.own`, null without a PRF output). Its
+shelves have the shape `@le-space/ucep` takes as a store.
+
+- Put secrets there and nowhere else. A record that does not open counts as not
+  there; the store cannot tell a stale record from a current one.
+- Its database is named in `storage-mode.js`, so that "keep nothing" deletes
+  it. A second database needs the same.
+- The two derivation labels are fixed: changing one empties every store.
+
 ## Security rules that are already decided
 
 - Cryptography through WebCrypto first. No direct `@noble/*` import as a new
