@@ -41,7 +41,7 @@
 		"@ipld/dag-json": "11.0.0",
 		"@le-space/orbitdb-identity-provider-nostr": "0.1.1",
 		"@le-space/orbitdb-identity-provider-webauthn-did": "0.16.0",
-		"@le-space/ucep": "github:Le-Space/ucep-js#a1aa86dbbe93ebbf6fc4d8180455a1667bd6652b",
+		"@le-space/ucep": "github:Le-Space/ucep-js#7d5edb4dfa8c07ed491ddf1045eb826848da2e84",
 		"@libp2p/autonat": "3.0.24",
 		"@libp2p/bootstrap": "12.0.27",
 		"@libp2p/circuit-relay-v2": "4.2.9",
