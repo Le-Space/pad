@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openOwnStore } from './sealed-store.js';
+import { openDeviceStore } from './sealed-store.js';
 import { forgetSession, sealedRecords } from '../storage/session-store.js';
 import {
 	OWN_STORE_DATABASE,
@@ -30,7 +30,7 @@ const KEPT = {
 	expiresAt: 0
 };
 
-/** @type {import('./sealed-store.js').OwnStore[]} */
+/** @type {import('./sealed-store.js').DeviceStore[]} */
 const open = [];
 
 /**
@@ -38,7 +38,7 @@ const open = [];
  * @param {boolean} persistent
  */
 async function storeOf(prfOutput, persistent) {
-	const store = await openOwnStore(prfOutput, { persistent });
+	const store = await openDeviceStore(prfOutput, { persistent });
 	open.push(store);
 	return store;
 }
@@ -95,7 +95,7 @@ afterEach(startOver);
 describe.each([
 	['kept in this browser', true],
 	['in this tab only', false]
-])('the own store, %s', (_, persistent) => {
+])('the store of this device, %s', (_, persistent) => {
 	it('gives back what was put in, and nothing for a name nobody used', async () => {
 		const grants = (await storeOf(ALICE, persistent)).shelf('ucep/grants');
 		expect(await grants.get('one')).toBeUndefined();
@@ -155,7 +155,7 @@ describe.each([
 	});
 });
 
-describe('the own store on the device', () => {
+describe('the store on the device', () => {
 	it('is there for the same passkey in the next session', async () => {
 		const first = await storeOf(ALICE, true);
 		await first.shelf('grants').set('one', GRANT);
@@ -209,7 +209,7 @@ describe('the own store on the device', () => {
 	});
 });
 
-describe('the own store in the tab', () => {
+describe('the store in the tab', () => {
 	it('writes nothing to the device, and is as sealed as there', async () => {
 		const store = await storeOf(ALICE, false);
 		await store.shelf('grants').set('one', GRANT);
@@ -244,11 +244,11 @@ describe('the own store in the tab', () => {
 
 	it('follows the choice on the start card when nothing else is said', async () => {
 		setPersistentStorageEnabled(true);
-		const kept = await openOwnStore(ALICE);
+		const kept = await openDeviceStore(ALICE);
 		open.push(kept);
 		expect(await kept.outlivesPage()).toBe(true);
 		setPersistentStorageEnabled(false);
-		const dropped = await openOwnStore(ALICE);
+		const dropped = await openDeviceStore(ALICE);
 		open.push(dropped);
 		expect(await dropped.outlivesPage()).toBe(false);
 	});

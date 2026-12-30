@@ -37,7 +37,7 @@ security@le-space.de.
 | The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches each member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                          |
 | The agreement key   | Derived from the passkey's PRF output, like the signing key, and held in memory only. Its public half goes into a request and the grants; its private half opens them.                                  |
 | A request           | Name, DID and public agreement key of someone asking to be let in, signed. Sent live over gossipsub on the project's own topic, to whoever subscribes there; stored nowhere.                            |
-| Your own store      | What pad keeps for one passkey, in no project: for connections to other apps; nothing is written yet. AES-GCM, key from the passkey's PRF output, sealed on disk and in memory. Never replicated.       |
+| Your own store      | What pad keeps for one passkey, in no project: a part for this device, and a part its devices share through the relay. For connections to other apps; nothing is written yet. Sealed with AES-GCM.      |
 | Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                       |
 | The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                          |
 
@@ -225,6 +225,38 @@ one.
   so beforehand, and open projects still work with it. Nothing is stored in
   the browser in its place.
 
+## What your own store protects, and what it shows
+
+A place for what belongs to a passkey and to no project, made for connections
+to other apps. Nothing in pad writes to it yet. It has two parts: one for this
+device, and one that every device with the same passkey shares, so that a
+connection made on one holds on all of them. Both need a passkey that gives a
+PRF output.
+
+- **What it says, and what it is called.** Values are sealed with AES-GCM under
+  keys derived from the passkey's PRF output, and the names of shelves and
+  records are HMACs. On the device and at the relay, a reader sees how many
+  records there are, how large each one is, which belong together and, at the relay, when one
+  was written. A deletion looks like any other record. Opening it costs no
+  prompt beyond those of the start.
+- **Whose it is.** The shared part is a database that the relay holds. The key
+  that signs in it is derived from the passkey as well and is not its DID, and
+  its name cannot be guessed. So neither its address nor its entries name you.
+- **Being recognised by it: only in part.** The address is the same in every
+  session, and a browser that opens the shared part subscribes to it. The relay
+  and every browser yours is connected to can see that, and so can tell that it
+  is the same person as last time, although the peer ID is new. Who also sees
+  you write in a project in that session can connect the two. pad therefore
+  opens the shared part only when it is used, never at the start.
+- **Taking something back: not possible.** The shared part only grows. What was
+  replaced or deleted stays in it, sealed, wherever a copy is held.
+- **"Keep nothing" covers this device.** It deletes the device's part and this
+  browser's copy of the shared one. The relay keeps its copy, and your passkey
+  finds it again there.
+- **Missing or old records: not noticed.** Somebody who can write to the browser
+  profile can take away or put back records of the device's part. A relay can
+  hold back what was written last. Neither can make up a record.
+
 ## What it cannot protect against
 
 - **Anyone reading an open project.** An open project is not encrypted. Do not
@@ -319,11 +351,8 @@ one.
   author key of a browser that writes without a passkey. Whoever copies the profile has the
   project and can write as that browser. A passkey's signing key is not kept,
   so nobody writes as the passkey without it.
-  Your own store is on the device too, sealed: without the passkey the copy
-  shows how many records there are, how large each one is and which belong
-  together, not what they say or what they are called. Somebody who can write
-  to the profile can take records away or put an older one back, and pad does
-  not notice.
+  Your own store is on the device too, sealed: the copy shows how many
+  records there are, how large each one is and which belong together.
 - **Losing the project.** In memory mode nothing survives a reload on your
   side; the project exists only as long as a relay or another peer holds it.
   "Saved" means written to this browser's log, and "Relay connected" that a

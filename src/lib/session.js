@@ -31,7 +31,7 @@ import { createKeyRing } from './private/key-ring.js';
 import { makeGrant, newProjectKey, ownAgreementKey } from './private/sealing.js';
 import { makeMoved } from './private/moved.js';
 import { PrivateProjectNeedsPrf } from './private/needs-prf.js';
-import { openOwnStore } from './own/sealed-store.js';
+import { openOwnStore } from './own/own.js';
 import { accessCode, makeRequest, readRequest, requestTopic } from './private/access-request.js';
 import { hearRequests, keepAsking } from './private/requests.js';
 import * as dagCbor from '@ipld/dag-cbor';
@@ -96,7 +96,9 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
 	const agreementKey =
 		me.did && passkey?.prfOutput ? await ownAgreementKey(passkey.prfOutput) : null;
 	// What this person keeps for themselves, sealed under the same passkey.
-	const own = me.did && passkey?.prfOutput ? await openOwnStore(passkey.prfOutput) : null;
+	// Only the keys, for now: nothing is opened or announced before it is used.
+	const own =
+		me.did && passkey?.prfOutput ? await openOwnStore(passkey.prfOutput, node.helia) : null;
 	passkey?.prfOutput?.fill(0);
 	if ('newPrivate' in target && !agreementKey) {
 		await stopNode();
@@ -121,7 +123,7 @@ export async function openSession(target, { onChange, passkey = null, nostr = nu
  *   carried: ReturnType<typeof createCarriedDocuments>,
  *   me: { did: string | null, name: string | null },
  *   agreementKey: { publicKey: Uint8Array, privateKey: CryptoKey } | null,
- *   own: import('./own/sealed-store.js').OwnStore | null,
+ *   own: import('./own/own.js').OwnStore | null,
  *   onChange?: () => void,
  *   names: Map<string, string>
  * }} Base `own`: this passkey's own store, null without a PRF output. The last item: the names members gave when they asked, by DID, for
@@ -315,8 +317,11 @@ async function attach(base, target) {
 
 	async function close() {
 		await detach();
-		await own?.close();
-		await stopNode();
+		try {
+			await own?.close();
+		} finally {
+			await stopNode();
+		}
 	}
 
 	// --- Removing a member (milestone 4, step 3) ----------------------------
@@ -578,10 +583,19 @@ function installTestHook({
 		getMe: () => ({ ...me }),
 		hasOwnStore: () => own !== null,
 		keepOwn: (/** @type {string} */ shelf, /** @type {string} */ name, /** @type {any} */ value) =>
-			own?.shelf(shelf).set(name, value),
+			own?.device.shelf(shelf).set(name, value),
 		getOwn: async (/** @type {string} */ shelf, /** @type {string} */ name) =>
-			(await own?.shelf(shelf).get(name)) ?? null,
-		ownOutlivesPage: () => own?.outlivesPage(),
+			(await own?.device.shelf(shelf).get(name)) ?? null,
+		ownOutlivesPage: () => own?.device.outlivesPage(),
+		// The same on all devices of the passkey, and the log it travels in.
+		share: (/** @type {string} */ shelf, /** @type {string} */ name, /** @type {any} */ value) =>
+			own?.shared.shelf(shelf).set(name, value),
+		unshare: (/** @type {string} */ shelf, /** @type {string} */ name) =>
+			own?.shared.shelf(shelf).delete(name),
+		getShared: async (/** @type {string} */ shelf, /** @type {string} */ name) =>
+			(await own?.shared.shelf(shelf).get(name)) ?? null,
+		sharedArrived: (/** @type {number} */ timeoutMs) => own?.shared.arrived({ timeoutMs }),
+		getSharedLog: async () => (await own?.shared.describe()) ?? null,
 		getVersions: (/** @type {string} */ id) =>
 			project.versions(id).map(({ hash, at, author, restores, name, carried }) => ({
 				hash,

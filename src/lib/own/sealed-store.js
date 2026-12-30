@@ -1,10 +1,10 @@
 /**
- * What pad keeps for one person, sealed under their passkey.
+ * What pad keeps for one person on this device, sealed under their passkey.
  *
  * A project belongs to everyone who has its link. This store belongs to one
- * passkey, and is no project: nothing in it is replicated, and no other
- * browser or relay is asked for it. It is made for what a connection to
- * another app needs kept, secrets among them.
+ * passkey on one device: nothing in it is replicated, and no other browser or
+ * relay is asked for it. What all devices of the passkey are to have goes into
+ * `shared-store.js` instead.
  *
  * Where it lives follows the choice on the start card, like everything else:
  *
@@ -23,20 +23,18 @@
  * deleting a record tells the browser to drop it; when the bytes leave the
  * disk is the browser's business.
  */
-import * as dagCbor from '@ipld/dag-cbor';
-import { base64url } from 'multiformats/bases/base64';
-import { deriveAesKey, deriveSubkey } from '@le-space/orbitdb-identity-provider-webauthn-did/vault';
+import { deriveAesKey } from '@le-space/orbitdb-identity-provider-webauthn-did/vault';
 import { sealedRecords } from '../storage/session-store.js';
 import { getPersistentStorageEnabled, OWN_STORE_DATABASE } from '../storage/storage-mode.js';
+import { copyOf, createTurns, deriveNameKey, seal, shelfNames, unseal } from './sealing.js';
 
 /** What the two keys are derived under. Changing either one empties every store. */
 const SEAL_INFO = 'pad/own-store/seal/v1';
 const NAME_INFO = 'pad/own-store/name/v1';
 
 const RECORDS = 'records';
-const IV_BYTES = 12;
 
-/** @typedef {{ iv: Uint8Array, ct: Uint8Array }} SealedRecord */
+/** @typedef {import('./sealing.js').SealedRecord} SealedRecord */
 
 /**
  * Where sealed records lie. `shelf` and `id` are HMACs already.
@@ -50,35 +48,19 @@ const IV_BYTES = 12;
  */
 
 /**
- * One shelf: names and values, in the shape `@le-space/ucep` takes as a store.
- *
- * @template T
  * @typedef {{
- *   get: (name: string) => Promise<T | undefined>,
- *   set: (name: string, value: T) => Promise<void>,
- *   delete: (name: string) => Promise<void>,
- *   values: () => Promise<T[]>
- * }} Shelf
- */
-
-/**
- * @typedef {{
- *   shelf: <T = any>(name: string) => Shelf<T>,
+ *   shelf: <T = any>(name: string) => import('./sealing.js').Shelf<T>,
  *   outlivesPage: () => Promise<boolean>,
  *   close: () => Promise<void>
- * }} OwnStore `outlivesPage` says whether what is written is there after a
+ * }} DeviceStore `outlivesPage` says whether what is written is there after a
  *   reload: no when nothing is to be kept, and no when the browser refused
  */
 
 /**
- * WebCrypto's types want an ArrayBuffer-backed view; the bytes here are.
- *
- * @param {Uint8Array} bytes
- * @returns {BufferSource}
+ * @param {string} shelf
+ * @param {string} id
  */
-const buffer = (bytes) => /** @type {BufferSource} */ (bytes);
-
-const utf8 = new TextEncoder();
+const placeOf = (shelf, id) => `pad/own-store/v1\n${shelf}\n${id}`;
 
 /**
  * Open the store of the passkey that gave `prfOutput`. The bytes are not kept;
@@ -87,72 +69,57 @@ const utf8 = new TextEncoder();
  *
  * @param {Uint8Array} prfOutput
  * @param {{ persistent?: boolean }} [options] what the start card was answered with
- * @returns {Promise<OwnStore>}
+ * @returns {Promise<DeviceStore>}
  */
-export async function openOwnStore(prfOutput, { persistent = getPersistentStorageEnabled() } = {}) {
+export async function openDeviceStore(
+	prfOutput,
+	{ persistent = getPersistentStorageEnabled() } = {}
+) {
 	const [sealKey, nameKey] = await Promise.all([
 		deriveAesKey(prfOutput, SEAL_INFO),
-		deriveNameKey(prfOutput)
+		deriveNameKey(prfOutput, NAME_INFO)
 	]);
 
 	/** @type {Promise<{ records: Records, kept: boolean, close: () => void }> | null} */
 	let opened = null;
 	const place = () => (opened ??= persistent ? onDevice() : Promise.resolve(inTab()));
-
-	// One thing after the other. Sealing takes a moment, and two writes of one
-	// name would otherwise land in the order their sealing finished.
-	/** @type {Promise<unknown>} */
-	let last = Promise.resolve();
-	/**
-	 * @template R
-	 * @param {() => Promise<R>} work
-	 * @returns {Promise<R>}
-	 */
-	const inTurn = (work) => {
-		const turn = last.then(work);
-		last = turn.catch(() => {});
-		return turn;
-	};
-
-	/** @param {string} text */
-	const hidden = async (text) =>
-		base64url.baseEncode(
-			new Uint8Array(await crypto.subtle.sign('HMAC', nameKey, buffer(utf8.encode(text))))
-		);
+	const inTurn = createTurns();
 
 	return {
 		shelf: (name) => {
-			const label = hidden(`shelf\n${name}`);
-			/** @param {string} key */
-			const idOf = async (key) => hidden(`record\n${await label}\n${key}`);
+			const names = shelfNames(nameKey, name);
+			const find = (/** @type {string} */ key) =>
+				Promise.all([place(), names.shelf, names.id(key)]);
 
 			return {
 				get: (key) =>
 					inTurn(async () => {
-						const [{ records }, shelf, id] = await Promise.all([place(), label, idOf(key)]);
+						const [{ records }, shelf, id] = await find(key);
 						const record = await records.get(shelf, id);
-						return record && (await unseal(record, sealKey, shelf, id))?.value;
+						return record && (await unseal(record, sealKey, placeOf(shelf, id)))?.value;
 					}),
 				// `async`, so that a value that cannot be kept is a rejection. It is
-				// encoded before the first wait: what counts is the value as it was
+				// copied before the first wait: what counts is the value as it was
 				// when it was handed over.
 				set: async (key, value) => {
-					const plain = dagCbor.encode({ value: withoutUndefined(value) });
+					const content = copyOf({ value });
 					return inTurn(async () => {
-						const [{ records }, shelf, id] = await Promise.all([place(), label, idOf(key)]);
-						await records.put(shelf, id, await seal(plain, sealKey, shelf, id));
+						const [{ records }, shelf, id] = await find(key);
+						await records.put(shelf, id, await seal(content, sealKey, placeOf(shelf, id)));
 					});
 				},
 				delete: (key) =>
 					inTurn(async () => {
-						const [{ records }, shelf, id] = await Promise.all([place(), label, idOf(key)]);
+						const [{ records }, shelf, id] = await find(key);
 						await records.remove(shelf, id);
 					}),
 				values: () =>
 					inTurn(async () => {
-						const [{ records }, shelf] = await Promise.all([place(), label]);
+						const [{ records }, shelf] = await Promise.all([place(), names.shelf]);
 						const all = await Promise.all(
-							(await records.all(shelf)).map(({ id, record }) => unseal(record, sealKey, shelf, id))
+							(await records.all(shelf)).map(({ id, record }) =>
+								unseal(record, sealKey, placeOf(shelf, id))
+							)
 						);
 						return all.filter((one) => one !== undefined).map(({ value }) => value);
 					})
@@ -164,89 +131,6 @@ export async function openOwnStore(prfOutput, { persistent = getPersistentStorag
 				if (opened) (await opened).close();
 			})
 	};
-}
-
-/**
- * The key shelves and records are named with.
- *
- * @param {Uint8Array} prfOutput
- */
-async function deriveNameKey(prfOutput) {
-	const raw = await deriveSubkey(prfOutput, NAME_INFO);
-	try {
-		return await crypto.subtle.importKey(
-			'raw',
-			buffer(raw),
-			{ name: 'HMAC', hash: 'SHA-256' },
-			false,
-			['sign']
-		);
-	} finally {
-		raw.fill(0);
-	}
-}
-
-/**
- * The place a record is sealed for, so that one moved to another name or
- * shelf does not open there.
- *
- * @param {string} shelf
- * @param {string} id
- */
-const placeOf = (shelf, id) => buffer(utf8.encode(`pad/own-store/v1\n${shelf}\n${id}`));
-
-/**
- * @param {Uint8Array} plain
- * @param {CryptoKey} key
- * @param {string} shelf
- * @param {string} id
- * @returns {Promise<SealedRecord>}
- */
-async function seal(plain, key, shelf, id) {
-	const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-	const ct = await crypto.subtle.encrypt(
-		{ name: 'AES-GCM', iv, additionalData: placeOf(shelf, id) },
-		key,
-		buffer(plain)
-	);
-	return { iv, ct: new Uint8Array(ct) };
-}
-
-/**
- * @param {SealedRecord} record
- * @param {CryptoKey} key
- * @param {string} shelf
- * @param {string} id
- * @returns {Promise<{ value: any } | undefined>} undefined for a record that
- *   was damaged or moved: it counts as not there, and the others still open
- */
-async function unseal(record, key, shelf, id) {
-	try {
-		const plain = await crypto.subtle.decrypt(
-			{ name: 'AES-GCM', iv: buffer(record.iv), additionalData: placeOf(shelf, id) },
-			key,
-			buffer(record.ct)
-		);
-		return dagCbor.decode(new Uint8Array(plain));
-	} catch {
-		return undefined;
-	}
-}
-
-/**
- * dag-cbor has no `undefined`; a field that has none is a field left out.
- *
- * @param {any} value
- * @returns {any}
- */
-function withoutUndefined(value) {
-	if (Array.isArray(value)) return value.map(withoutUndefined);
-	if (value === null || typeof value !== 'object' || ArrayBuffer.isView(value)) return value;
-	return Object.fromEntries(
-		Object.entries(value)
-			.filter(([, field]) => field !== undefined)
-			.map(([name, field]) => [name, withoutUndefined(field)])
-	);
 }
 
 /** Records that die with the tab, or with `forgetSession()`. */
