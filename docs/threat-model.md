@@ -235,10 +235,10 @@ PRF output.
 
 - **What it says, and what it is called.** Values are sealed with AES-GCM under
   keys derived from the passkey's PRF output, and the names of shelves and
-  records are HMACs. On the device and at the relay, a reader sees how many
-  records there are, how large each one is, which belong together and, at the relay, when one
-  was written. A deletion looks like any other record. Opening it costs no
-  prompt beyond those of the start.
+  records are HMACs. A reader sees how many records there are, how large each
+  one is and which belong together; at the relay also when each was written. A
+  deletion looks like any other record. Opening the store costs no prompt beyond
+  those of the start.
 - **Whose it is.** The shared part is a database that the relay holds. The key
   that signs in it is derived from the passkey as well and is not its DID, and
   its name cannot be guessed. So neither its address nor its entries name you.
