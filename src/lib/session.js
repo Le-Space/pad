@@ -13,6 +13,8 @@ import {
 	startNode,
 	stopNode
 } from './p2p/node.js';
+import { beforePasskeyCeremony } from '@le-space/orbitdb-identity-provider-webauthn-did';
+import { STEPS } from './contacts/steps.js';
 import { getWebRTCEnabled } from './net/webrtc-settings.js';
 import { openProject } from './project/project.js';
 import { cleanName, isNostrIdentity, isPasskeyIdentity } from './identity/author.js';
@@ -47,9 +49,6 @@ import * as Y from 'yjs';
 
 /** Project keys made in this tab, for the browser tests only. @type {string[]} */
 const keysMadeHere = [];
-
-/** The digits of the pairing that waits, for the browser tests only. @type {string | null} */
-let contactsCode = null;
 
 /**
  * @param {SessionTarget} target
@@ -154,7 +153,11 @@ function contactsOf(libp2p, own, did, credential) {
 			import('./contacts/contacts.js'),
 			import('./contacts/passkey-proof.js')
 		]);
-		return openContacts({ libp2p, shared: own.shared, did, sign: passkeyProof(credential) });
+		const sign = passkeyProof(credential, {
+			// The provider's dialog between two prompts, with pad's words for them.
+			before: (purpose) => beforePasskeyCeremony(/** @type {any} */ (STEPS[purpose]))
+		});
+		return openContacts({ libp2p, shared: own.shared, did, sign });
 	};
 	/** @type {ReturnType<typeof make> | null} */
 	let made = null;
@@ -636,17 +639,9 @@ function installTestHook({
 			(await own?.shared.shelf(shelf).get(name)) ?? null,
 		sharedArrived: (/** @type {number} */ timeoutMs) => own?.shared.arrived({ timeoutMs }),
 		getSharedLog: async () => (await own?.shared.describe()) ?? null,
-		// The address book: `onCode` cannot cross into the page, so the digits
-		// are read from `getContactsCode` while the pairing waits.
+		// The address book, past what the app switch shows of it.
 		getPairing: async () => (await contacts?.())?.pairing(),
-		pairContacts: async (/** @type {string} */ text) => {
-			contactsCode = null;
-			return (await contacts?.())?.pair(text, { onCode: (code) => (contactsCode = code) });
-		},
-		getContactsCode: () => contactsCode,
-		visitContacts: async () => (await contacts?.())?.visit(),
 		getContactsApps: async () => (await contacts?.())?.apps(),
-		disconnectContacts: async () => (await contacts?.())?.disconnect(),
 		getVersions: (/** @type {string} */ id) =>
 			project.versions(id).map(({ hash, at, author, restores, name, carried }) => ({
 				hash,

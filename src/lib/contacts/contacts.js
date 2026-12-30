@@ -143,6 +143,7 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 
 	/**
 	 * End one pairing: at the address book if it can be reached, here in any case.
+	 * Only a prompt its person stops keeps it: then nothing was ended anywhere.
 	 *
 	 * @param {Grant} grant
 	 * @returns {Promise<boolean>} whether the address book ended it too
@@ -153,7 +154,10 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 				grantId: grant.grantId,
 				signal: AbortSignal.timeout(END_MS)
 			})
-			.catch(() => false);
+			.catch((error) => {
+				if (problemOf(error).kind === 'passkey') throw error;
+				return false;
+			});
 		await consumer.forgetGrant(grant.grantId);
 		return ended;
 	}

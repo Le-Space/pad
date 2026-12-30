@@ -200,6 +200,21 @@ describe('the connection to the address book', () => {
 		expect((await here.contacts.pairing()).pairing).toBeNull();
 	});
 
+	it('ends nothing when the passkey prompt for it is stopped', async () => {
+		const [here, book] = await Promise.all([pad(), addressBook()]);
+		await pair(here, book);
+		// The next load: this page has not signed in to the address book yet.
+		const later = await pad(here);
+		here.passkey.refuses = true;
+		expect(await kindOf(later.contacts.disconnect())).toBe('passkey');
+		expect((await later.contacts.pairing()).pairing).not.toBeNull();
+		expect(await book.provider.grants()).toHaveLength(1);
+
+		here.passkey.refuses = false;
+		expect(await later.contacts.disconnect()).toEqual({ toldThem: true });
+		expect(await book.provider.grants()).toEqual([]);
+	});
+
 	it('replaces the pairing when it pairs with the same address book again', async () => {
 		const [here, book] = await Promise.all([pad(), addressBook()]);
 		const first = await pair(here, book);

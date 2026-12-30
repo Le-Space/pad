@@ -22,6 +22,7 @@
 		wipePersistentStorage
 	} from '$lib/storage/storage-mode.js';
 	import StartCard from '$lib/ui/StartCard.svelte';
+	import { STEP_STRINGS } from '$lib/contacts/steps.js';
 	import { PrivateProjectNeedsPrf } from '$lib/private/needs-prf.js';
 	// Reads `window.nostr` and asks nothing; the rest of the provider is loaded
 	// with the node.
@@ -76,6 +77,7 @@
 		) {
 			return;
 		}
+		passkeyStepDialog.strings = STEP_STRINGS;
 		return connectPasskeyStepDialog(passkeyStepDialog);
 	});
 

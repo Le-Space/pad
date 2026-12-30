@@ -1,5 +1,5 @@
 // What this measures: pad's connection to its person's address book
-// (src/lib/contacts/), through the hook, as nothing on the page shows it yet.
+// (src/lib/contacts/), made and ended with the app switch in the header.
 //
 // The address book is a peer in the test's process, reachable only through the
 // relay's circuit, as another browser's tab without a direct connection is. It
@@ -11,9 +11,11 @@
 // another page): the pairing is there, from the relay, sealed.
 //
 // How often her passkey is asked is counted: twice for the pairing, not at all
-// to see whether the address book is there, once to read from it.
+// to see whether the address book is there, once to read from it. Reading goes
+// through the hook, as the page shows nothing it reads yet.
 import { expect, test } from '@playwright/test';
 import { openAddressBook } from './support/address-book.mjs';
+import { contactsRow, digitsOn, openApps, pasteInvitation } from './support/apps.mjs';
 import { answerStartCard, ask, connectionsToOthers, relayHasEntry } from './support/pad.mjs';
 import { everythingStored } from './support/stored.mjs';
 import {
@@ -63,20 +65,33 @@ test('she pairs by an invitation, once the digits on both screens agree', async 
 		button: 'start-new'
 	});
 	await takeCeremonies(alice);
+	// Until she opens the switch nothing was looked up, and nothing says otherwise.
 	expect(await ask(alice, 'getSharedLog')).toBeNull();
+	await expect(alice.getByTestId('apps-docked')).toHaveCount(0);
 	pairedAs = await ask(alice, 'getPeerId');
 
-	const pairing = ask(alice, 'pairContacts', await book.invite());
-	// Not unhandled when an expectation below fails first.
-	pairing.catch(() => {});
-	await expect.poll(() => ask(alice, 'getContactsCode')).toMatch(/^\d{6}$/);
+	await openApps(alice);
+	await expect(contactsRow(alice)).toHaveAttribute('data-state', 'possible');
+	await alice.keyboard.press('Escape');
+	expect(await prompts()).toBe(0);
+
+	await pasteInvitation(alice, await book.invite());
+	const code = await digitsOn(alice);
 	expect(book.pending).toHaveLength(1);
 	expect(book.pending[0]).toMatchObject({ label: 'pad', peerId: pairedAs });
-	const code = /** @type {string} */ (await ask(alice, 'getContactsCode'));
 	expect(book.pending[0].sas).toBe(code);
 	await book.approve(code);
 
-	expect(await pairing).toMatchObject({ peerId: book.peerId, scopes: ['contacts:app:read'] });
+	await expect(alice.getByTestId('contacts-outcome')).toHaveAttribute('data-outcome', 'connected');
+	await expect(alice.getByTestId('contacts')).toHaveCount(0);
+	// Its sign stands in the header now, and it is there.
+	const docked = alice.getByTestId('apps-docked');
+	await expect(docked).toHaveAttribute('data-presence', 'here');
+	await expect(docked).toHaveAccessibleName('Contacts (test), reachable');
+	expect((await ask(alice, 'getPairing')).pairing).toMatchObject({
+		peerId: book.peerId,
+		scopes: ['contacts:app:read']
+	});
 	expect(await prompts()).toBe(2);
 	expect(await book.grants()).toHaveLength(1);
 	expect((await ask(alice, 'getContactsApps')).apps).toHaveLength(1);
@@ -114,13 +129,17 @@ test('on a browser that kept nothing the pairing holds, under another peer ID', 
 	await takeCeremonies(alice);
 	expect(await ask(alice, 'getPeerId')).not.toBe(pairedAs);
 
-	await expect
-		.poll(() => ask(alice, 'getPairing'), { timeout: 60_000 })
-		.toMatchObject({ pairing: { peerId: book.peerId }, sure: true });
-	expect(await ask(alice, 'visitContacts')).toEqual({
-		name: 'Contacts (test)',
-		url: 'https://contacts.example/'
+	await openApps(alice);
+	await expect(contactsRow(alice)).toHaveAttribute('data-state', 'paired', { timeout: 60_000 });
+	await expect(contactsRow(alice)).toHaveAttribute('data-presence', 'here');
+	await expect(contactsRow(alice)).toContainText('Contacts (test)');
+	expect(await ask(alice, 'getPairing')).toMatchObject({
+		pairing: { peerId: book.peerId },
+		sure: true
 	});
+	await contactsRow(alice).click();
+	await expect(alice.getByTestId('apps-open')).toHaveAttribute('href', 'https://contacts.example/');
+	await alice.keyboard.press('Escape');
 	expect(await prompts()).toBe(0);
 
 	expect(await ask(alice, 'getContactsApps')).toMatchObject({
@@ -140,7 +159,13 @@ test('on a browser that kept nothing the pairing holds, under another peer ID', 
 });
 
 test('she disconnects, and the address book knows', async () => {
-	expect(await ask(alice, 'disconnectContacts')).toEqual({ toldThem: true });
+	await alice.getByTestId('apps-docked').click();
+	await alice.getByTestId('apps-disconnect').click();
+	await expect(alice.getByTestId('contacts-outcome')).toHaveAttribute(
+		'data-outcome',
+		'disconnected'
+	);
+	await expect(alice.getByTestId('apps-docked')).toHaveCount(0);
 	expect(await book.grants()).toEqual([]);
 	expect(await ask(alice, 'getPairing')).toMatchObject({ pairing: null });
 	expect(await prompts()).toBe(0);

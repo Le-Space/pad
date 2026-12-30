@@ -7,6 +7,9 @@
 	import Editor from './Editor.svelte';
 	import History from './History.svelte';
 	import Author from './Author.svelte';
+	import AddressBook from './AddressBook.svelte';
+	import AppSwitch from '$lib/apps/AppSwitch.svelte';
+	import { createConnection } from '$lib/contacts/connection.svelte.js';
 	import { colourRanges } from '$lib/project/colour-ranges.js';
 	import { recall, remember } from '$lib/storage/browser-memory.js';
 
@@ -119,6 +122,13 @@
 			removing = null;
 		}
 	}
+
+	// --- The person's address book, and the switch that shows it ---------
+
+	/** Null without a passkey that gives a PRF output: then there is no switch. */
+	const addressBook = session.contacts ? createConnection(session.contacts) : null;
+	/** Whether the box to paste an invitation is open. */
+	let showAddressBook = $state(false);
 
 	/** What a link to this project names besides the sheet. */
 	const target = { words: project.words, address: project.address };
@@ -269,6 +279,9 @@
 		<p class="text-sm text-faint" data-testid="me" data-did={session.me.did ?? ''}>
 			Writing as <Author did={session.me.did} name={session.me.name} />
 		</p>
+		{#if addressBook}
+			<AppSwitch connection={addressBook} onConnect={() => (showAddressBook = true)} />
+		{/if}
 		<p class="ml-auto flex flex-wrap gap-x-3 text-sm text-faint" aria-live="polite">
 			<span data-testid="status-relay" data-connected={status.relay}>
 				{status.relay ? 'Relay connected' : 'No relay'}
@@ -285,6 +298,10 @@
 			</span>
 		</p>
 	</header>
+
+	{#if addressBook}
+		<AddressBook connection={addressBook} bind:open={showAddressBook} />
+	{/if}
 
 	{#if moved}
 		<section
