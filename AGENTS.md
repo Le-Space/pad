@@ -230,6 +230,30 @@ which must print 3.
   address builds its controller from the registry, not from what the caller
   passes.
 
+## What a passkey keeps for itself
+
+`src/lib/own/` is the one place for data that belongs to a person and to no
+project (`session.own`, null without a PRF output). `own.device` stays on this
+device, `own.shared` is the same on every device of the passkey. The shelves of
+both have the shape `@le-space/ucep` takes as a store.
+
+- **Which part.** A pairing goes into `shared` (decided: one pairing holds on
+  all devices). What names this session's peer ID goes into `device`. What
+  changes often does too: the shared log keeps every entry for good.
+- **Never open `shared` at the start.** Its first use subscribes to an address
+  that is the same in every session, and every connected peer sees that. Use it
+  behind a click that needs it.
+- **It must not name the DID.** Its log has a key and an OrbitDB instance of
+  its own (`own-log.js`); opened with the session's instance, its controller
+  would carry the DID.
+- **Later wins, by the writer's clock, not by the order of the log**
+  (`shared-store.js` says why). A record that does not open counts as not there.
+- **An empty shelf says nothing until `shared.arrived()` is true.** Before that
+  nobody has answered yet.
+- The device's database is named in `storage-mode.js`, so that "keep nothing"
+  deletes it. The labels keys are derived under are fixed: changing one empties
+  every store.
+
 ## Security rules that are already decided
 
 - Cryptography through WebCrypto first. No direct `@noble/*` import as a new
