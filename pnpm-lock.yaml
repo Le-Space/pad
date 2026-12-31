@@ -57,8 +57,8 @@ importers:
         specifier: 0.16.0
         version: 0.16.0(@orbitdb/core@4.0.4(patch_hash=c0b4bb7fa071d1ab53db15e2f1383721471add3023320d1fde23ea366b6e5cbb))
       '@le-space/ucep':
-        specifier: github:Le-Space/ucep-js#7d5edb4dfa8c07ed491ddf1045eb826848da2e84
-        version: https://codeload.github.com/Le-Space/ucep-js/tar.gz/7d5edb4dfa8c07ed491ddf1045eb826848da2e84
+        specifier: github:Le-Space/ucep-js#29a176add30f7566d7eaaabd9d6673b303c50c9c
+        version: https://codeload.github.com/Le-Space/ucep-js/tar.gz/29a176add30f7566d7eaaabd9d6673b303c50c9c
       '@libp2p/autonat':
         specifier: 3.0.24
         version: 3.0.24
@@ -842,8 +842,8 @@ packages:
   '@le-space/ucanto-principal@9.1.2':
     resolution: {integrity: sha512-vWRXFPLKQwfC7CXhgrl3p11cOgEWHcgQyosR4EztgKfHmKAbYOn2y7VQpr4pEtJHw/iB92EJSyJBGYecTmF/2g==}
 
-  '@le-space/ucep@https://codeload.github.com/Le-Space/ucep-js/tar.gz/7d5edb4dfa8c07ed491ddf1045eb826848da2e84':
-    resolution: {tarball: https://codeload.github.com/Le-Space/ucep-js/tar.gz/7d5edb4dfa8c07ed491ddf1045eb826848da2e84}
+  '@le-space/ucep@https://codeload.github.com/Le-Space/ucep-js/tar.gz/29a176add30f7566d7eaaabd9d6673b303c50c9c':
+    resolution: {tarball: https://codeload.github.com/Le-Space/ucep-js/tar.gz/29a176add30f7566d7eaaabd9d6673b303c50c9c}
     version: 0.2.0-draft.9
     engines: {node: '>=22'}
 
@@ -5647,7 +5647,7 @@ snapshots:
       multiformats: 13.4.2
       one-webcrypto: 1.0.3
 
-  '@le-space/ucep@https://codeload.github.com/Le-Space/ucep-js/tar.gz/7d5edb4dfa8c07ed491ddf1045eb826848da2e84':
+  '@le-space/ucep@https://codeload.github.com/Le-Space/ucep-js/tar.gz/29a176add30f7566d7eaaabd9d6673b303c50c9c':
     dependencies:
       '@libp2p/interface': 3.3.0
       '@libp2p/peer-id': 6.0.15
