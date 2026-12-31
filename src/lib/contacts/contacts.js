@@ -44,8 +44,6 @@ export const LABEL = 'pad';
 const ARRIVE_MS = 10_000;
 /** How long ending a pairing may take before it is dropped on this side only. */
 const END_MS = 15_000;
-/** The person at the address book compares six digits: an invitation lives as long. */
-const ANSWER_MS = 120_000;
 /** Pages of apps asked for at most: 100 entries. */
 const MOST_PAGES = 5;
 
@@ -185,12 +183,15 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 		 * this pairing.
 		 *
 		 * @param {string} text the invitation, as a link or as the text of its QR code
-		 * @param {{ onCode: (code: string) => void, afresh?: boolean, timeoutMs?: number }} options
+		 * @param {{ onCode: (code: string) => void, afresh?: boolean, signal?: AbortSignal }} options
 		 *   `onCode`: the six digits the person compares at the address book. `afresh`: after
-		 *   `gone`, pair without replacing the pairing there was
+		 *   `gone`, pair without replacing the pairing there was. `signal`: ends it, with the
+		 *   signal's reason. Without it this asks until the address book answers, or for minutes
+		 *   after the invitation's end when nobody does. What is approved over there after it was
+		 *   ended is not fetched, and nothing is connected
 		 * @returns {Promise<Pairing>}
 		 */
-		pair(text, { onCode, afresh = false, timeoutMs = ANSWER_MS }) {
+		pair(text, { onCode, afresh = false, signal }) {
 			return told(async () => {
 				const link = text.trim();
 				const { providerPeerId: peerId, addrs, expiresAt } = invitationOf(link);
@@ -213,7 +214,7 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 					await consumer.pairWithInvitation(link, {
 						scopes: [...SCOPES],
 						onCode,
-						timeoutMs,
+						signal,
 						...(afresh ? { replace: false } : {})
 					})
 				);

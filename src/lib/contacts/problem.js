@@ -19,12 +19,13 @@
  * - `locked`: the address book is open but cannot answer now
  * - `clock`: this device's clock and the address book's differ too much
  * - `passkey`: the prompt was stopped, or the passkey gave nothing
+ * - `stopped`: the person ended the pairing themselves while it was asked for
  * - `answer`: the answer breaks the rules
  * - `other`: anything else; `cause` has it
  *
  * @typedef {'no-invitation' | 'no-link' | 'expired' | 'used' | 'away' | 'no-contacts' | 'too-old' | 'denied'
  *   | 'no-answer' | 'gone' | 'not-paired' | 'unproved' | 'ended' | 'scope' | 'busy' | 'locked'
- *   | 'clock' | 'passkey' | 'answer' | 'other'} ContactsProblemKind
+ *   | 'clock' | 'passkey' | 'stopped' | 'answer' | 'other'} ContactsProblemKind
  */
 
 export class ContactsProblem extends Error {

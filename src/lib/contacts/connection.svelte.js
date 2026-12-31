@@ -7,7 +7,7 @@
  * which other peers can see (threat-model.md).
  */
 import { withPasskeySteps } from '@le-space/orbitdb-identity-provider-webauthn-did/elements';
-import { problemOf } from './problem.js';
+import { ContactsProblem, problemOf } from './problem.js';
 
 /**
  * - `lookup`: whether the passkey's pairing was looked up: `before` nobody asked
@@ -65,6 +65,9 @@ export function createConnection(contacts) {
 	// Counts what changed the pairing here, so that a look that started before
 	// does not put back what was.
 	let turn = 0;
+
+	/** Ends the pairing on its way. @type {AbortController | null} */
+	let stopping = null;
 
 	/** @param {import('./contacts.js').Pairing | null} pairing */
 	function hold(pairing) {
@@ -148,13 +151,14 @@ export function createConnection(contacts) {
 			if (connecting.busy) return false;
 			Object.assign(connecting, { busy: true, code: null, problem: null });
 			outcome = null;
+			const { signal } = (stopping = new AbortController());
 			try {
 				const book = await contacts();
 				const prompts = (await book.asksPasskey()) ? 2 : 1;
 				// The address book is asked first, so the click may be too long ago
 				// for the first prompt too.
 				const pairing = await withPasskeySteps({ of: prompts, askFirst: true }, () =>
-					book.pair(invitation, { onCode: (code) => (connecting.code = code), afresh })
+					book.pair(invitation, { onCode: (code) => (connecting.code = code), afresh, signal })
 				);
 				turn += 1;
 				hold(pairing);
@@ -165,11 +169,18 @@ export function createConnection(contacts) {
 			} catch (error) {
 				const problem = problemOf(error);
 				if (problem.kind === 'other') console.error(problem.cause ?? problem);
-				connecting.problem = problem.kind;
+				// Whoever stopped it need not be told.
+				if (problem.kind !== 'stopped') connecting.problem = problem.kind;
 				return false;
 			} finally {
+				stopping = null;
 				Object.assign(connecting, { busy: false, code: null });
 			}
+		},
+
+		/** End the pairing on its way. Nothing is connected, whatever is typed over there now. */
+		stop() {
+			stopping?.abort(new ContactsProblem('stopped'));
 		},
 
 		/** End the connection on all devices, and at the address book if it is there. */

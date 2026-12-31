@@ -5,6 +5,7 @@ import { openSharedStore } from '../own/shared-store.js';
 import { SCOPES, openContacts } from './contacts.js';
 import { app, fakeAddressBook, fakePasskey, node } from './fake-address-book.spec-helpers.js';
 import { passkeyProof } from './passkey-proof.js';
+import { ContactsProblem } from './problem.js';
 
 /** A passkey's PRF output, made up. */
 const PRF = new Uint8Array(32).fill(7);
@@ -260,6 +261,27 @@ describe('the connection to the address book', () => {
 		const pairing = here.contacts.pair(await book.invite(), { onCode: () => book.deny() });
 		expect(await kindOf(pairing)).toBe('denied');
 		expect((await here.contacts.pairing()).pairing).toBeNull();
+	});
+
+	it('connects nothing once the person here stopped, whatever is typed over there', async () => {
+		const [here, book] = await Promise.all([pad(), addressBook()]);
+		const first = await pair(here, book);
+		const stopping = new AbortController();
+		/** @type {string} */ let digits = '';
+		const pairing = here.contacts.pair(await book.invite(), {
+			onCode: (code) => {
+				digits = code;
+				stopping.abort(new ContactsProblem('stopped'));
+			},
+			signal: stopping.signal
+		});
+		expect(await kindOf(pairing)).toBe('stopped');
+		await book.approve(digits);
+		// It would ask once a second.
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		expect((await book.provider.grants()).map(({ grantId }) => grantId)).toEqual([first.grantId]);
+		expect((await here.contacts.pairing()).pairing).toEqual(first);
+		expect(await here.contacts.visit()).toMatchObject({ name: 'Contacts (test)' });
 	});
 
 	it('asks the address book for nothing when the passkey prompt is stopped', async () => {

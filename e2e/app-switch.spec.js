@@ -27,7 +27,7 @@ test('without a passkey that gives a key there is no switch', async ({ browser }
 	}
 });
 
-test('a prompt she stops connects nothing, and a closed address book is told so', async ({
+test('what she stops connects nothing, and a closed address book is told so', async ({
 	browser
 }) => {
 	const context = await browser.newContext();
@@ -64,7 +64,20 @@ test('a prompt she stops connects nothing, and a closed address book is told so'
 		await expect(problem).toHaveCount(0);
 		await goOn(page, 'Confirm that this page is yours');
 		await goOn(page, 'Confirm this connection');
-		await book.approve(await digitsOn(page));
+		const digits = await digitsOn(page);
+		await page.getByTestId('contacts-stop').click();
+		await expect(page.getByTestId('contacts-code')).toHaveCount(0);
+		await expect(problem).toHaveCount(0);
+		// Typed over there all the same: nobody fetches what that allows.
+		await book.approve(digits);
+
+		// That invitation is used up; the statement of the day is there already.
+		await page.getByTestId('contacts-invitation').fill(await book.invite());
+		await page.getByTestId('contacts-connect').click();
+		await goOn(page, 'Confirm this connection');
+		const again = await digitsOn(page);
+		expect(await book.grants()).toEqual([]);
+		await book.approve(again);
 		await expect(page.getByTestId('contacts-outcome')).toHaveAttribute('data-outcome', 'connected');
 		await expect(page.getByTestId('apps-docked')).toHaveAttribute('data-presence', 'here');
 		await page.getByTestId('contacts-dismiss').click();

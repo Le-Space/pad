@@ -136,6 +136,33 @@ describe('the connection on the page', () => {
 		expect(connection.outcome).toBeNull();
 	});
 
+	it('ends a pairing the person stops, says nothing of it, and can start another', async () => {
+		/** @type {AbortSignal | undefined} */ let given;
+		const { connection } = connectionOver({
+			pair: (_text, { onCode, signal }) => {
+				given = signal;
+				onCode('123456');
+				return new Promise((_yes, no) =>
+					signal?.addEventListener('abort', () => no(signal.reason))
+				);
+			}
+		});
+		connection.stop();
+		const connecting = connection.connect('text');
+		await expect.poll(() => connection.connecting.code).toBe('123456');
+		expect(given?.aborted).toBe(false);
+		connection.stop();
+		expect(await connecting).toBe(false);
+		expect(connection.connecting).toEqual({ busy: false, code: null, problem: null });
+		expect(connection.outcome).toBe(null);
+
+		const next = connection.connect('text');
+		await expect.poll(() => connection.connecting.code).toBe('123456');
+		expect(given?.aborted).toBe(false);
+		connection.stop();
+		await next;
+	});
+
 	it('replaces no pairing the address book does not know any more', async () => {
 		/** @type {(boolean | undefined)[]} */
 		const afresh = [];

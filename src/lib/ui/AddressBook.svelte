@@ -142,7 +142,16 @@
 				>
 					{connecting.code ? 'Waiting…' : connecting.busy ? 'Connecting…' : 'Connect'}
 				</button>
-				{#if !connecting.busy}
+				{#if connecting.busy}
+					<button
+						type="button"
+						class="px-2 py-1 text-sm text-link underline"
+						onclick={() => connection.stop()}
+						data-testid="contacts-stop"
+					>
+						Stop
+					</button>
+				{:else}
 					{#if connecting.problem === 'gone'}
 						<button
 							type="button"
