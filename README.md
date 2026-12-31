@@ -1,8 +1,9 @@
 # pad
 
 Sheets of Markdown, written together in the browser and shown formatted. Peer
-to peer: OrbitDB over libp2p, with Yjs merging what two people type at once,
-and no server holding the text.
+to peer: OrbitDB over libp2p, with Yjs merging what two people type at once.
+The text is in the browsers that chose to keep it, and on a relay, which keeps
+a copy so that a browser that comes later still finds it.
 
 > **Status: milestone 4.** A project with several sheets behind a
 > link, two browsers writing on it together, every save a version that can be
