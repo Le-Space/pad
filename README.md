@@ -12,9 +12,11 @@ and no server holding the text.
 > moves the project to a new key. Every push to `main` is tested, published to
 > Aleph IPFS and linked to <https://pad.le-space.de>.
 
-**Everything written into an open project is public and editable by anyone
-who has or guesses its three words.** A private project is sealed; losing its
-passkey loses it. What that means, and what each milestone changes:
+**A new project is private**: sealed in the browser, read and written by its
+creator and the people they let in, each with a passkey. Losing that passkey
+loses the project. An open project is there for whoever chooses one:
+**everything written into it is public and editable by anyone who has or guesses
+its three words.** What that means, and what each milestone changes:
 [docs/threat-model.md](docs/threat-model.md). Short answers to common questions:
 [docs/faq.md](docs/faq.md).
 
@@ -35,10 +37,11 @@ on Aleph, on Filecoin or in a file.
 
 ## How it works
 
-- **A project** is one OrbitDB `events` database, named by three words:
-  `#pad=coral-valle-mar`.
-- **A private project** is one too, named by its address, `#db=zdpu…`, and
-  written by its creator and its members. Every entry is sealed with AES-GCM
+- **A project** is one OrbitDB `events` database. An open one is named by three
+  words: `#pad=coral-valle-mar`.
+- **A private project**, which a new one is unless somebody chooses otherwise,
+  is named by its address, `#db=zdpu…`, and written by its creator and its
+  members. Every entry is sealed with AES-GCM
   under the project key, and the key itself is in the log as grants: sealed
   with HPKE and X-Wing to an agreement key each member's passkey gives (PRF).
   No key is stored anywhere; the passkey opens it again. Someone with the link

@@ -68,7 +68,7 @@ test('creating a passkey announces the second and the third prompt', async ({ br
 		await answerPrompt(page, 2, 3, 'continue');
 		await answerPrompt(page, 3, 3, 'continue');
 
-		await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
+		await expect(page.getByTestId('project-private')).toBeVisible({ timeout: 60_000 });
 		await expect(page.getByTestId('me').getByTestId('author')).toHaveAttribute(
 			'data-did',
 			/^did:key:z/
@@ -104,7 +104,7 @@ test('stopping between two prompts asks nothing more, and a second try starts cl
 		await answerPrompt(page, 2, 3, 'continue');
 		await answerPrompt(page, 3, 3, 'continue');
 
-		await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
+		await expect(page.getByTestId('project-private')).toBeVisible({ timeout: 60_000 });
 		expect((await takeCeremonies(page)).map(({ kind }) => kind)).toEqual(['get', 'get', 'get']);
 	} finally {
 		await context.close();

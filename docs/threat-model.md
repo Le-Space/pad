@@ -14,9 +14,10 @@ then, then what each milestone changes.
 > table at the end says what the later steps are planned to change; none of
 > that is built.
 
-The short version: **in an open project, treat everything you write as public,
-and editable by anyone who has or guesses its three words.** A private project
-is sealed: its creator and the members they let in read and write it.
+The short version: a new project is private, and a private project is sealed: its
+creator and the members they let in read and write it. An open project has to be
+chosen. **In an open project, treat everything you write as public, and editable
+by anyone who has or guesses its three words.**
 
 Weaknesses in the code itself are a separate matter; report them privately to
 security@le-space.de.
@@ -224,6 +225,11 @@ one.
   gives a PRF output. One that does not cannot start one; the start card says
   so beforehand, and open projects still work with it. Nothing is stored in
   the browser in its place.
+- **Writing in public by accident.** With a passkey, private is what the start
+  card has chosen. Where a private project is not possible (no passkey, a Nostr
+  key, a passkey without PRF) pad does not fall back to an open one: nothing
+  starts until somebody has chosen "Open" there, beside the words that it is
+  public and not encrypted.
 
 ## What your own store protects, and what it shows
 

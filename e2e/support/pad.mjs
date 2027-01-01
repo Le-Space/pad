@@ -22,6 +22,9 @@ export async function startProject(page, { who = 'anonymous', name } = {}) {
 	await page.goto('/');
 	await page.getByTestId(`start-${who}`).click();
 	if (name != null) await page.getByTestId('start-name').fill(name);
+	// Without a passkey an open project is the only one there is, and still
+	// nobody gets one without choosing it.
+	await page.getByTestId('start-kind-open').check();
 	await page.getByTestId('start-new').click();
 	await opened(page);
 	// The address names the first sheet as soon as it exists.
@@ -48,6 +51,9 @@ export async function openProject(page, hash, { who = 'anonymous' } = {}) {
 /**
  * Answer the start card, with or without a passkey, and wait for the project.
  *
+ * A new project is private with a passkey, and without one `kind` has to say
+ * 'open', as a person has to.
+ *
  * @param {Page} page on the start card already
  * @param {{ who: 'anonymous' | 'passkey-create' | 'passkey-use' | 'nostr', name?: string,
  *   keep?: boolean, kind?: 'open' | 'private', button: 'start-new' | 'start-open' }} choice
@@ -59,7 +65,7 @@ export async function answerStartCard(page, { who, name, keep, kind, button }) {
 	if (await change.isVisible()) await change.click();
 	await page.getByTestId(`start-${who}`).click();
 	if (name != null) await page.getByTestId('start-name').fill(name);
-	// After the passkey: without one, a private project cannot be chosen.
+	// After who writes: that answer sets the choice anew.
 	if (kind != null) await page.getByTestId(`start-kind-${kind}`).check();
 	if (keep != null) await page.getByTestId(keep ? 'start-keep' : 'start-memory').check();
 	await page.getByTestId(button).click();

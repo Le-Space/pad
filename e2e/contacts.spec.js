@@ -60,6 +60,7 @@ test('she pairs by an invitation, once the digits on both screens agree', async 
 		who: 'passkey-create',
 		name: 'Alice',
 		keep: true,
+		kind: 'open',
 		button: 'start-new'
 	});
 	await takeCeremonies(alice);
@@ -110,7 +111,7 @@ test('on a browser that kept nothing the pairing holds, under another peer ID', 
 
 	await forgetThisDevice(alice);
 	await alice.goto('/');
-	await answerStartCard(alice, { who: 'passkey-use', button: 'start-new' });
+	await answerStartCard(alice, { who: 'passkey-use', kind: 'open', button: 'start-new' });
 	await takeCeremonies(alice);
 	expect(await ask(alice, 'getPeerId')).not.toBe(pairedAs);
 
