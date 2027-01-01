@@ -9,7 +9,7 @@
 export class PrivateProjectNeedsPrf extends Error {
 	constructor() {
 		super(
-			'A private project needs a passkey that can give a key (PRF), and this one cannot. Start an open project with it, or use another passkey.'
+			'A private project needs a passkey that can give a key (PRF), and this one cannot. Nothing was started. Use another passkey (“Change”), or choose “Open” if anyone may read and change the project.'
 		);
 		this.name = 'PrivateProjectNeedsPrf';
 	}

@@ -61,10 +61,11 @@ export function promptsFor(mode) {
  * spares the two prompts that would find them again.
  *
  * @param {any} credential
+ * @returns {any} the credential
  */
-function rememberCredential(credential) {
-	if (!getPersistentStorageEnabled()) return;
-	storeWebAuthnCredential(credential, CREDENTIAL_STORAGE_KEY);
+export function rememberCredential(credential) {
+	if (getPersistentStorageEnabled()) storeWebAuthnCredential(credential, CREDENTIAL_STORAGE_KEY);
+	return credential;
 }
 
 /**

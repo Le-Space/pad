@@ -78,17 +78,36 @@ test.afterAll(async () => {
 	await Promise.all(contexts.map((context) => context.close()));
 });
 
-test('a private project needs a passkey, and asks for it no more than an open one', async () => {
+test('without a passkey a project is open, and only once somebody says so', async () => {
 	await alice.goto('/');
-	await expect(alice.getByTestId('start')).toBeVisible();
+	await expect(alice.getByTestId('start-new-project')).toContainText('A new project is private');
 	await alice.getByTestId('start-anonymous').click();
 	await expect(alice.getByTestId('start-kind-private')).toBeDisabled();
+	await expect(alice.getByTestId('start-kind-private')).not.toBeChecked();
+	await expect(alice.getByTestId('start-kind-open')).not.toBeChecked();
+	await expect(alice.getByTestId('notice')).toContainText('public');
 
+	await alice.getByTestId('start-new').click();
+	await expect(alice.getByTestId('start-error')).toContainText('Choose “Open”');
+	await expect(alice.getByTestId('start-new')).toBeEnabled();
+	expect(new URL(alice.url()).hash).toBe('');
+
+	// An open project chosen here is not carried over to a passkey.
+	await alice.getByTestId('start-kind-open').check();
+	await expect(alice.getByTestId('start-error')).toHaveCount(0);
+	await alice.getByTestId('start-change-who').click();
+	await alice.getByTestId('start-passkey-create').click();
+	await expect(alice.getByTestId('start-kind-private')).toBeChecked();
+	await expect(alice.getByTestId('notice-lost-passkey')).toContainText('no recovery');
+	expect(await takeCeremonies(alice)).toEqual([]);
+});
+
+test('with a passkey a new project is private, and asks for it no more than an open one', async () => {
+	// Nothing says "private" here: that is what a start without a choice gives.
 	await answerStartCard(alice, {
 		who: 'passkey-create',
 		name: 'Alice',
 		keep: true,
-		kind: 'private',
 		button: 'start-new'
 	});
 	// The passkey, its PRF output, the identity's signature: as for an open project.
@@ -200,26 +219,52 @@ test('on a browser that kept nothing, her passkey and the relay are enough', asy
 	expect(await ask(bob, 'getSheets')).toEqual([]);
 });
 
-test('a passkey without PRF is told so before its identity is signed, and starts open projects', async () => {
+test('a passkey without PRF is told so before its identity is signed, and no open project comes of it', async () => {
 	await carol.goto('/');
 	await expect(carol.getByTestId('start')).toBeVisible();
 	await carol.getByTestId('start-passkey-create').click();
-	await carol.getByTestId('start-kind-private').check();
-	// Kept: a passkey without PRF is found again only where this browser kept
-	// it, since finding it anew takes its PRF output.
-	await carol.getByTestId('start-keep').check();
+	await expect(carol.getByTestId('start-memory')).toBeChecked();
 	await carol.getByTestId('start-new').click();
 
 	await expect(carol.getByTestId('start-error')).toContainText('PRF');
 	await expect(carol.getByTestId('project-private')).toHaveCount(0);
+	await expect(carol.getByTestId('project-words')).toHaveCount(0);
+	await expect(carol.getByTestId('start-kind-open')).not.toBeChecked();
 	const asked = await takeCeremonies(carol);
 	// The passkey was made, and asked for a PRF output at most; nothing signed.
 	expect(asked[0]?.kind).toBe('create');
 	expect(asked.slice(1).every(({ prf }) => prf)).toBe(true);
 	expect(asked.length).toBeLessThanOrEqual(2);
 
-	// The same passkey still starts an open project.
-	await answerStartCard(carol, { who: 'passkey-use', kind: 'open', button: 'start-new' });
-	await expect(carol.getByTestId('project-words')).toBeVisible();
+	// A second click says the same, and asks nothing more of it.
+	await carol.getByTestId('start-new').click();
+	await expect(carol.getByTestId('start-error')).toContainText('PRF');
+	expect(await takeCeremonies(carol)).toEqual([]);
+});
+
+test('once somebody chooses it, that passkey starts an open project, and no second one is made', async () => {
+	// It keeps nothing, so the browser could not find this passkey again:
+	// that takes the PRF output it does not give.
+	await carol.getByTestId('start-kind-open').check();
+	await carol.getByTestId('start-new').click();
+	await expect(carol.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
 	expect((await ask(carol, 'getMe')).did).toMatch(/^did:key:/);
+	// The identity's signature.
+	expect((await takeCeremonies(carol)).map(({ kind }) => kind)).toEqual(['get']);
+	expect(await everythingStored(carol)).not.toContain('webauthnCredential');
+});
+
+test('a browser that kept a passkey without PRF finds it again, for open projects', async () => {
+	await carol.goto('/robots.txt');
+	await carol.goto('/');
+	const project = {
+		kind: /** @type {const} */ ('open'),
+		button: /** @type {const} */ ('start-new')
+	};
+	await answerStartCard(carol, { who: 'passkey-create', keep: true, ...project });
+	const { did } = await ask(carol, 'getMe');
+	await carol.goto('/robots.txt');
+	await carol.goto('/');
+	await answerStartCard(carol, { who: 'passkey-use', ...project });
+	expect((await ask(carol, 'getMe')).did).toBe(did);
 });

@@ -33,17 +33,23 @@
 	honourStorageChoice();
 
 	const link = parseLink(location.hash);
-	const keptBefore = getPersistentStorageEnabled();
+	/** Whether this browser holds something a start with "keep nothing" has to delete. */
+	let kept = getPersistentStorageEnabled();
 
 	const NAME_STORAGE_KEY = 'pad.authorName';
 
-	let keep = $state(keptBefore);
+	let keep = $state(kept);
 	/** Who writes: null until the start card's first step is answered. @type {'none' | 'create' | 'use' | 'nostr' | null} */
 	let who = $state(null);
 	/** Whether a Nostr extension is in the page, and its key can write from here. */
 	let nostr = $state(false);
-	/** What a new project is: open to whoever has its words, or private. @type {'open' | 'private'} */
-	let kind = $state('open');
+	/**
+	 * What a new project is: private, or open to whoever has its words. The
+	 * start card chooses private with a passkey and nothing without one.
+	 *
+	 * @type {'open' | 'private' | null}
+	 */
+	let kind = $state(null);
 	let name = $state(recall(NAME_STORAGE_KEY) ?? '');
 	let busy = $state(false);
 	let error = $state('');
@@ -91,14 +97,41 @@
 		if (who === 'create' || who === 'use') void loadPasskey();
 	});
 
+	/**
+	 * A passkey that was asked for a private project and has no PRF, until the
+	 * card goes back to its first step. Starting an open project with it must
+	 * not make a second passkey, and a browser that keeps nothing could not find
+	 * this one again: that takes its PRF output.
+	 *
+	 * @type {any}
+	 */
+	let withoutPrf = null;
+	$effect(() => {
+		if (who != null) return;
+		withoutPrf = null;
+		error = '';
+	});
+	// What the card said about the last start is answered by another choice.
+	$effect(() => {
+		if (kind) error = '';
+	});
+
 	/** @param {{ keep: boolean, fresh: boolean }} choice */
 	async function start({ keep: keepHere, fresh }) {
-		busy = true;
 		error = '';
+		const opensLink = !fresh && (link.address != null || link.words != null);
+		if (!opensLink && kind == null) {
+			// Before anything is kept, deleted or asked.
+			error =
+				'Without a passkey this project cannot be private. Choose “Open” if anyone may read and change it, or go back and use a passkey.';
+			return;
+		}
+		busy = true;
 		try {
 			setPersistentStorageEnabled(keepHere);
 			// Asking to keep nothing after having kept something means that, too.
-			const wiping = !keepHere && keptBefore;
+			const wiping = !keepHere && kept;
+			kept = keepHere;
 			if (wiping) await wipePersistentStorage();
 
 			/** @type {import('$lib/session.js').SessionTarget} */
@@ -157,9 +190,16 @@
 		const typed = name.trim();
 		if (typed) remember(NAME_STORAGE_KEY, typed);
 
-		return withPasskeySteps({ of: passkey.promptsFor(mode), askFirst }, async () => {
-			const credential =
-				mode === 'create'
+		// Its one prompt, the identity's signature, comes after the node has
+		// started: too long after the click for some browsers, so it is announced.
+		const again = withoutPrf;
+		if (again && 'newPrivate' in target) throw new PrivateProjectNeedsPrf();
+		const steps = again ? { of: 1, askFirst: true } : { of: passkey.promptsFor(mode), askFirst };
+
+		return withPasskeySteps(steps, async () => {
+			const credential = again
+				? passkey.rememberCredential(again)
+				: mode === 'create'
 					? await passkey.createPasskeyCredential({ name: typed || null })
 					: await passkey.findPasskeyCredential();
 			if (!credential) {
@@ -169,9 +209,14 @@
 			}
 			// Read once, here: the signing key and a private project's key both
 			// come from it, and the prompt it costs is one the start made anyway.
-			const prfOutput = await passkey.prfOutputOf(credential);
+			const prfOutput = again ? null : await passkey.prfOutputOf(credential);
 			// Said before the identity is signed, not after: that prompt would be in vain.
-			if ('newPrivate' in target && !prfOutput) throw new PrivateProjectNeedsPrf();
+			if ('newPrivate' in target && !prfOutput) {
+				withoutPrf = credential;
+				// It exists now: what the card offers next is to use it.
+				who = 'use';
+				throw new PrivateProjectNeedsPrf();
+			}
 			return openWith(target, { credential, name: typed || null, prfOutput });
 		});
 	}

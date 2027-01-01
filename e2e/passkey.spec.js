@@ -78,7 +78,12 @@ test('nothing asks for a passkey before somebody clicks', async () => {
 });
 
 test('creating a passkey asks three times, and the page says who writes', async () => {
-	await answerStartCard(alice, { who: 'passkey-create', name: '  Alice  ', button: 'start-new' });
+	await answerStartCard(alice, {
+		who: 'passkey-create',
+		name: '  Alice  ',
+		kind: 'open',
+		button: 'start-new'
+	});
 
 	const asked = await takeCeremonies(alice);
 	// The passkey, the PRF output the signing key comes from, the identity signature.
