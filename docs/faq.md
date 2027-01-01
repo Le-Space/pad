@@ -32,6 +32,17 @@ A **private project** is named by its address (`#db=zdpu…`). Everything in it
 is encrypted in your browser before it leaves. Its members read and write; the
 relay, and anyone else who has the link, get ciphertext.
 
+A new project is private. It takes a passkey that has PRF. An open one comes
+about only when you choose it on the start card, also where a private one is
+not possible: without a passkey, with a Nostr key, or with a passkey without
+PRF.
+
+### Can I make an open project private, or a private one open?
+
+No. What a project is, is fixed when it starts, and its versions stay what they
+were. Start a new project and copy the sheets over by hand. What stood in an
+open project was public and stays in its log.
+
 ### What can the relay, or someone with the link, see of a private project?
 
 That it exists, which passkeys write in it, when, how often and roughly how
@@ -68,7 +79,8 @@ the one that opens your copy of a private project's key. Because nothing is
 stored, a copy of your browser profile holds no key.
 
 Not every passkey manager can do PRF. pad tells you on the start card, before
-anything is signed, and open projects still work with such a passkey.
+anything is signed, and starts nothing then. Open projects still work with such
+a passkey, if you choose one.
 
 ### How often does my device ask?
 
@@ -83,9 +95,12 @@ The key a passkey gives is never stored, so it asks again after every reload.
 
 ### What happens if I lose my passkey?
 
-You lose every private project it was the only key to. Its key is sealed to
-that passkey and nothing else, and there is no recovery. Keep anything you
-cannot lose somewhere else as well. Open projects you can still read, as
+You lose the private projects you started with it. Their key is sealed to
+that passkey and nothing else, and there is no recovery; since a new project is
+private, that is the normal case. Members you let in still read and write, but
+nobody new can be let in. In somebody else's private project its creator can let
+you in again, with a new passkey. Keep anything you cannot lose somewhere else
+as well. Open projects you can still read, as
 anyone can.
 
 ### Does a passkey made on pad.le-space.de work elsewhere?

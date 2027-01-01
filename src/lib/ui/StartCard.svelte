@@ -17,14 +17,15 @@
 	 *   keep: boolean,
 	 *   who: 'none' | 'create' | 'use' | 'nostr' | null,
 	 *   name: string,
-	 *   kind: 'open' | 'private',
+	 *   kind: 'open' | 'private' | null,
 	 *   nostr: boolean,
 	 *   host: string,
 	 *   busy: boolean,
 	 *   error: string,
 	 *   onStart: (choice: { keep: boolean, fresh: boolean }) => void
 	 * }}
-	 *   `who` is null until the first step is answered; `nostr` says whether a
+	 *   `who` is null until the first step is answered; `kind` is what a new
+	 *   project is, null until somebody without a passkey has chosen; `nostr` says whether a
 	 *   Nostr extension is in the page, found without asking it anything
 	 */
 	let {
@@ -32,7 +33,7 @@
 		keep = $bindable(false),
 		who = $bindable(null),
 		name = $bindable(''),
-		kind = $bindable('open'),
+		kind = $bindable(null),
 		nostr,
 		host,
 		busy,
@@ -47,10 +48,6 @@
 	const withPasskey = $derived(who === 'create' || who === 'use');
 	/** Whether who writes has a key that is checked, and so a name that travels beside it. */
 	const withKey = $derived(withPasskey || who === 'nostr');
-	// A private project needs a passkey: without one, the choice goes back.
-	$effect(() => {
-		if (!withPasskey && kind === 'private') kind = 'open';
-	});
 	/** Whether what this card talks about is a private project. */
 	const aboutPrivate = $derived(link.address != null || (!link.words && kind === 'private'));
 
@@ -62,10 +59,15 @@
 	/**
 	 * Answer the first step, and take the focus to the second.
 	 *
+	 * A new project is private unless somebody says otherwise. Without a passkey
+	 * it cannot be, and then nothing is chosen: an open project is public, so
+	 * it never comes about by itself.
+	 *
 	 * @param {'none' | 'create' | 'use' | 'nostr'} answer
 	 */
 	async function choose(answer) {
 		who = answer;
+		kind = answer === 'create' || answer === 'use' ? 'private' : null;
 		await tick();
 		secondStep?.focus();
 	}
@@ -104,8 +106,9 @@
 			<span class="font-mono">coral-valle-mar</span>.
 		</p>
 	{:else}
-		<p class="mt-5 text-heading">
-			A new project gets a name of three words. The link with that name is how others join.
+		<p class="mt-5 text-heading" data-testid="start-new-project">
+			A new project is private: sealed in this browser, and read only by you and the people you let
+			in, each with a passkey. If anyone may read and change it, you can choose an open one instead.
 		</p>
 	{/if}
 
@@ -156,6 +159,11 @@
 				>
 					Continue without identity
 				</button>
+			</p>
+			<p class="text-center text-sm text-faint" data-testid="start-anonymous-note">
+				{link.address != null
+					? 'It cannot read this project, or ask to be let in.'
+					: 'For open projects, which are public.'}
 			</p>
 		</div>
 	{:else}
@@ -214,30 +222,20 @@
 						/>
 					</label>
 					<p class="mt-2 text-faint">
-						The name travels with everything you write, and everyone with the link reads it. Anyone
-						could type the same name; what is checked is your {who === 'nostr'
-							? 'Nostr key'
-							: 'passkey'}.{withPasskey ? ' A passkey made here works on this address only.' : ''}
+						The name travels with everything you write{link.address
+							? ', sealed like the rest, and in the clear with a request to be let in'
+							: aboutPrivate
+								? ', sealed like the rest: the people you let in read it'
+								: ', and everyone with the link reads it'}. Anyone could type the same name; what is
+						checked is your {who === 'nostr' ? 'Nostr key' : 'passkey'}.{withPasskey
+							? ' A passkey made here works on this address only.'
+							: ''}
 					</p>
 				{/if}
 			</div>
 
 			<fieldset class="mt-5">
 				<legend class="font-semibold text-heading">A new project</legend>
-				<label class="mt-2 flex items-start gap-2">
-					<input
-						type="radio"
-						name="kind"
-						class="mt-1"
-						checked={kind === 'open'}
-						onchange={() => (kind = 'open')}
-						data-testid="start-kind-open"
-					/>
-					<span
-						><span class="text-heading">Open.</span> Named by three words; whoever has them reads and
-						writes.</span
-					>
-				</label>
 				<label class="mt-2 flex items-start gap-2">
 					<input
 						type="radio"
@@ -255,6 +253,20 @@
 							: who === 'nostr'
 								? 'Needs a passkey for now: a Nostr key cannot give a key to seal it with.'
 								: 'Needs a passkey that can give a key (PRF); not every passkey manager can.'}</span
+					>
+				</label>
+				<label class="mt-2 flex items-start gap-2">
+					<input
+						type="radio"
+						name="kind"
+						class="mt-1"
+						checked={kind === 'open'}
+						onchange={() => (kind = 'open')}
+						data-testid="start-kind-open"
+					/>
+					<span
+						><span class="text-heading">Open.</span> Public, and not encrypted. Named by three words;
+						whoever has or guesses them reads and writes.</span
 					>
 				</label>
 			</fieldset>
@@ -298,6 +310,15 @@
 						Every sheet and every version is encrypted before it leaves this browser. Its members
 						read and write; the relay and anyone else with the link get ciphertext. Visible to them:
 						that the project exists, who writes in it, when and how much.
+					</p>
+					<p class="mt-2" data-testid="notice-lost-passkey">
+						{#if link.address}
+							Your passkey is your only key to it. If you lose it, only the project's creator can
+							let you in again, with a new one. Nobody can do that for the creator.
+						{:else}
+							Your passkey is your only key to it. If you lose it, you lose the project: nobody can
+							let you in again, and there is no recovery.
+						{/if}
 					</p>
 				{:else}
 					<p class="font-semibold text-heading">Everything in an open project is public.</p>

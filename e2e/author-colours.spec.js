@@ -69,7 +69,12 @@ test.beforeAll(async ({ browser }) => {
 	]);
 
 	await alice.goto('/');
-	await answerStartCard(alice, { who: 'passkey-create', name: 'Alice', button: 'start-new' });
+	await answerStartCard(alice, {
+		who: 'passkey-create',
+		name: 'Alice',
+		kind: 'open',
+		button: 'start-new'
+	});
 	await expect.poll(() => alice.evaluate(() => location.hash)).toContain('&sheet=');
 	const hash = await alice.evaluate(() => location.hash);
 	sheet = /** @type {string} */ (new URLSearchParams(hash.slice(1)).get('sheet'));

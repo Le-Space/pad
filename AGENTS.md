@@ -181,6 +181,13 @@ which must print 3.
 
 ## Private projects
 
+- **A new project is private, and an open one is never a fallback.** With a
+  passkey the start card has "Private" chosen; without one, nothing is chosen
+  and `start()` in `src/routes/+page.svelte` refuses. A passkey that turns out to
+  have no PRF starts nothing either: the card says so, keeps that passkey for
+  an open project, and the choice stays with the person. In specs,
+  `answerStartCard` without `kind` gives a private project with a passkey, and
+  needs `kind: 'open'` without one.
 - **Sealing goes through one seam, the codec** (`src/lib/project/codec.js`).
   `openProject` takes `codecFor(address, { signedByCreator })`; an open project's codec passes
   entries as they are, a private project's is its key ring
