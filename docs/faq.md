@@ -175,8 +175,8 @@ cards. So far it shows none of those apps.
 ### How do I disconnect it?
 
 In the same place, "Disconnect". That ends it on all your devices. If the
-address book is closed at that moment, it still lists pad until you remove it
-there.
+address book is closed at that moment, or the connection has expired, it may
+still list pad until you remove it there. pad can do nothing with it any more.
 
 ## Safety
 
