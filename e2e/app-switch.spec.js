@@ -46,7 +46,8 @@ test('what she stops connects nothing, and a closed address book is told so', as
 		await page.getByTestId('start-new').click();
 		await goOn(page, 'Now the key for your data');
 		await goOn(page, 'Now confirm your identity');
-		await expect(page.getByTestId('project-words')).toBeVisible({ timeout: 60_000 });
+		// A private one, as nothing else was chosen.
+		await expect(page.getByTestId('project-private')).toBeVisible({ timeout: 60_000 });
 		const step = page.locator('passkey-step-dialog');
 		const shown = step.locator('dialog[open]');
 
