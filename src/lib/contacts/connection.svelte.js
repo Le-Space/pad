@@ -30,7 +30,8 @@ import { ContactsProblem, problemOf } from './problem.js';
 /**
  * What came of the last thing the person did.
  *
- * @typedef {'connected' | 'disconnected' | 'disconnected-here' | 'still-connected' | 'disconnect-failed'} Outcome
+ * @typedef {'connected' | 'disconnected' | 'disconnected-here' | 'disconnected-expired' | 'still-connected'
+ *   | 'disconnect-failed'} Outcome
  */
 
 /** What a failed visit says about the address book. Anything else says nothing. */
@@ -192,12 +193,13 @@ export function createConnection(contacts) {
 			const forgotten = known.presence === 'ended';
 			try {
 				const book = await contacts();
-				const { toldThem } = await withPasskeySteps({ of: 1, askFirst: true }, () =>
+				const { toldThem, expired } = await withPasskeySteps({ of: 1, askFirst: true }, () =>
 					book.disconnect()
 				);
 				turn += 1;
 				hold(null);
-				outcome = toldThem || forgotten ? 'disconnected' : 'disconnected-here';
+				if (expired) outcome = 'disconnected-expired';
+				else outcome = toldThem || forgotten ? 'disconnected' : 'disconnected-here';
 			} catch (error) {
 				const problem = problemOf(error);
 				if (problem.kind !== 'passkey') console.error(problem.cause ?? problem);

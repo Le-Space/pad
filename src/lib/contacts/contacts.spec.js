@@ -184,7 +184,7 @@ describe('the connection to the address book', () => {
 		meet(laptop.log, phone.log);
 		expect((await phone.contacts.pairing()).pairing).not.toBeNull();
 
-		expect(await phone.contacts.disconnect()).toEqual({ toldThem: true });
+		expect(await phone.contacts.disconnect()).toEqual({ toldThem: true, expired: false });
 		// The secret alone ends nothing: the passkey is asked.
 		expect(phone.prompts).toEqual(['day']);
 		expect(await book.provider.grants()).toEqual([]);
@@ -197,8 +197,17 @@ describe('the connection to the address book', () => {
 		const [here, book] = await Promise.all([pad(), addressBook()]);
 		await pair(here, book);
 		await book.close();
-		expect(await here.contacts.disconnect()).toEqual({ toldThem: false });
+		expect(await here.contacts.disconnect()).toEqual({ toldThem: false, expired: false });
 		expect((await here.contacts.pairing()).pairing).toBeNull();
+	});
+
+	it('disconnects here when the connection has expired, and says that this was why', async () => {
+		const [here, book] = await Promise.all([pad(), addressBook({ grantLifetimeMs: 60_000 })]);
+		await pair(here, book);
+		book.clock.ahead = 61_000;
+		expect(await here.contacts.disconnect()).toEqual({ toldThem: false, expired: true });
+		expect((await here.contacts.pairing()).pairing).toBeNull();
+		expect(await book.provider.grants()).toHaveLength(1);
 	});
 
 	it('ends nothing when the passkey prompt for it is stopped', async () => {
@@ -212,7 +221,7 @@ describe('the connection to the address book', () => {
 		expect(await book.provider.grants()).toHaveLength(1);
 
 		here.passkey.refuses = false;
-		expect(await later.contacts.disconnect()).toEqual({ toldThem: true });
+		expect(await later.contacts.disconnect()).toEqual({ toldThem: true, expired: false });
 		expect(await book.provider.grants()).toEqual([]);
 	});
 

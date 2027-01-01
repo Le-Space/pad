@@ -144,20 +144,25 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 	 * Only a prompt its person stops keeps it: then nothing was ended anywhere.
 	 *
 	 * @param {Grant} grant
-	 * @returns {Promise<boolean>} whether the address book ended it too
+	 * @returns {Promise<'ended' | 'expired' | 'untold'>} what came of it at the address book:
+	 *   it takes no word about a pairing whose time is over
 	 */
 	async function end(grant) {
-		const ended = await consumer
+		const there = await consumer
 			.unpair(grant.providerPeerId, EXTENSION, {
 				grantId: grant.grantId,
 				signal: AbortSignal.timeout(END_MS)
 			})
-			.catch((error) => {
-				if (problemOf(error).kind === 'passkey') throw error;
-				return false;
-			});
+			.then(
+				(/** @type {boolean} */ ended) => (ended ? 'ended' : 'untold'),
+				(/** @type {unknown} */ error) => {
+					const { kind } = problemOf(error);
+					if (kind === 'passkey') throw error;
+					return kind === 'ended' ? 'expired' : 'untold';
+				}
+			);
 		await consumer.forgetGrant(grant.grantId);
-		return ended;
+		return there;
 	}
 
 	return {
@@ -303,15 +308,19 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 		/**
 		 * End the connection, on every device of the passkey.
 		 *
-		 * @returns {Promise<{ toldThem: boolean }>} false when the address book was not there to be
-		 *   told: it keeps pad in its list until its person removes it
+		 * @returns {Promise<{ toldThem: boolean, expired: boolean }>} `toldThem` is false when the
+		 *   address book was not there to be told, or the connection had `expired`: then it keeps
+		 *   pad in its list until its person removes it
 		 */
 		disconnect() {
 			return told(async () => {
 				await shared.arrived({ timeoutMs: arriveMs });
-				let toldThem = true;
-				for (const grant of await held()) toldThem = (await end(grant)) && toldThem;
-				return { toldThem };
+				const ends = [];
+				for (const grant of await held()) ends.push(await end(grant));
+				return {
+					toldThem: ends.every((there) => there === 'ended'),
+					expired: ends.includes('expired')
+				};
 			});
 		}
 	};

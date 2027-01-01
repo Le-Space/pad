@@ -34,7 +34,7 @@ function connectionOver(answers = {}) {
 		visit: async () => ABOUT,
 		pair: async () => pairing('new'),
 		asksPasskey: async () => true,
-		disconnect: async () => ({ toldThem: true }),
+		disconnect: async () => ({ toldThem: true, expired: false }),
 		...answers
 	});
 	const connection = createConnection(async () => {
@@ -200,15 +200,17 @@ describe('the connection on the page', () => {
 
 	it('says what became of the address book’s side when it disconnects', async () => {
 		const paired = { pairing: async () => ({ pairing: pairing('one'), sure: true }) };
-		for (const [toldThem, visit, outcome] of /** @type {const} */ ([
-			[true, async () => ABOUT, 'disconnected'],
-			[false, problem('away'), 'disconnected-here'],
-			[false, problem('unproved'), 'disconnected']
+		for (const [toldThem, expired, visit, outcome] of /** @type {const} */ ([
+			[true, false, async () => ABOUT, 'disconnected'],
+			[false, false, problem('away'), 'disconnected-here'],
+			[false, false, problem('unproved'), 'disconnected'],
+			[false, true, async () => ABOUT, 'disconnected-expired'],
+			[false, true, problem('ended'), 'disconnected-expired']
 		])) {
 			const { connection } = connectionOver({
 				...paired,
 				visit,
-				disconnect: async () => ({ toldThem })
+				disconnect: async () => ({ toldThem, expired })
 			});
 			await connection.look();
 			await connection.disconnect();

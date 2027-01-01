@@ -45,6 +45,8 @@
 		disconnected: 'pad is no longer connected with your address book.',
 		'disconnected-here':
 			'pad has dropped the connection on all your devices. Your address book was not open, so it still lists pad until you remove it there.',
+		'disconnected-expired':
+			'pad has dropped the connection on all your devices. Your address book answered that it had expired, and still lists pad until you remove it there.',
 		'still-connected': 'Stopped at the passkey. The connection is still there.',
 		'disconnect-failed': 'That did not work, and the connection is still there. Try again.'
 	};
