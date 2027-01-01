@@ -184,7 +184,10 @@ export async function createLibp2pConfig(privateKey = null) {
 		],
 		services: {
 			identify: identify({ maxMessageSize: IDENTIFY_MAX_MESSAGE_SIZE }),
-			identifyPush: identifyPush(),
+			// Reads with a limit of its own, and an address book reachable over two
+			// relays announces about 10 KiB: without this it looks as if it offered
+			// nothing (measured in Le-Space/invoice).
+			identifyPush: identifyPush({ maxMessageSize: IDENTIFY_MAX_MESSAGE_SIZE }),
 			ping: ping({ timeout: 10_000 }),
 			// @libp2p/bootstrap refuses an empty list.
 			...(relayBootstrapAddrs.length > 0

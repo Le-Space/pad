@@ -24,23 +24,23 @@ security@le-space.de.
 
 ## What is at stake
 
-| Asset               | Until the milestone that changes it                                                                                                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                                                                                           |
-| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                                                                                           |
-| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.**                                                                    |
-| The author key      | Without a passkey: a software key OrbitDB generates. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. With a passkey: below. |
-| A passkey's DID     | The passkey's own public key, written as `did:key:…`. Public: it stands beside every entry its owner writes, in every project on this address.                                                          |
-| The signing key     | Derived from the passkey's PRF output, so one passkey gives one key on every device. Held in the page's memory only, in both storage choices, and asked from the passkey again every session.           |
-| A Nostr key         | Stays in the browser extension. pad gets its public key, shown as the `npub`, and one signed statement per session: that a key made in this tab writes as it in `pad.le-space.de`. Public, like a DID.  |
-| The author's name   | What its author typed on the start card. It travels in every entry they write: in an open project readable by the relay and by anyone with the link, in a private one sealed. Nothing checks it.        |
-| A private project   | Its entries sealed with AES-GCM under a project key. Its address is in the link and is no secret; it says where the ciphertext is.                                                                      |
-| The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches each member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                          |
-| The agreement key   | Derived from the passkey's PRF output, like the signing key, and held in memory only. Its public half goes into a request and the grants; its private half opens them.                                  |
-| A request           | Name, DID and public agreement key of someone asking to be let in, signed. Sent live over gossipsub on the project's own topic, to whoever subscribes there; stored nowhere.                            |
-| Your own store      | What pad keeps for one passkey, in no project: a part for this device, and a part its devices share through the relay. For connections to other apps; nothing is written yet. Sealed with AES-GCM.      |
-| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                       |
-| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                          |
+| Asset               | Until the milestone that changes it                                                                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The text of a sheet | Entries in one database per project. Unencrypted, writable by all (`IPFSAccessController({ write: ['*'] })`).                                                                                                  |
+| Its history         | Every save stays in the log. The log is append-only and replicated; a restore adds an entry and removes none.                                                                                                  |
+| The project's name  | Three words from a list of 64. That is 262,144 names, and a project's address follows from its name alone. **A name, not a secret.**                                                                           |
+| The author key      | Without a passkey: a software key OrbitDB generates. In memory it is new after every reload; kept on the device it stays, and what it signed is recognisably by the same author. With a passkey: below.        |
+| A passkey's DID     | The passkey's own public key, written as `did:key:…`. Public: it stands beside every entry its owner writes, in every project on this address.                                                                 |
+| The signing key     | Derived from the passkey's PRF output, so one passkey gives one key on every device. Held in the page's memory only, in both storage choices, and asked from the passkey again every session.                  |
+| A Nostr key         | Stays in the browser extension. pad gets its public key, shown as the `npub`, and one signed statement per session: that a key made in this tab writes as it in `pad.le-space.de`. Public, like a DID.         |
+| The author's name   | What its author typed on the start card. It travels in every entry they write: in an open project readable by the relay and by anyone with the link, in a private one sealed. Nothing checks it.               |
+| A private project   | Its entries sealed with AES-GCM under a project key. Its address is in the link and is no secret; it says where the ciphertext is.                                                                             |
+| The project key     | 256 random bits, made in the creator's browser. Held in memory only. It reaches each member as a grant in the log: sealed to that member's agreement key with HPKE and X-Wing.                                 |
+| The agreement key   | Derived from the passkey's PRF output, like the signing key, and held in memory only. Its public half goes into a request and the grants; its private half opens them.                                         |
+| A request           | Name, DID and public agreement key of someone asking to be let in, signed. Sent live over gossipsub on the project's own topic, to whoever subscribes there; stored nowhere.                                   |
+| Your own store      | What pad keeps for one passkey, in no project: a part for this device, and a part its devices share through the relay. For connections to other apps: the pairing with your address book. Sealed with AES-GCM. |
+| Who talks to whom   | Peer IDs, IP addresses, the time you were online.                                                                                                                                                              |
+| The app itself      | The JavaScript your browser runs, served from an IPFS gateway.                                                                                                                                                 |
 
 ## Who is involved, and what each one can do
 
@@ -234,10 +234,10 @@ one.
 ## What your own store protects, and what it shows
 
 A place for what belongs to a passkey and to no project, made for connections
-to other apps. Nothing in pad writes to it yet. It has two parts: one for this
-device, and one that every device with the same passkey shares, so that a
-connection made on one holds on all of them. Both need a passkey that gives a
-PRF output.
+to other apps. So far that is the pairing with your address book (below). It has
+two parts: one for this device, and one that every device with the same passkey
+shares, so that a connection made on one holds on all of them. Both need a
+passkey that gives a PRF output.
 
 - **What it says, and what it is called.** Values are sealed with AES-GCM under
   keys derived from the passkey's PRF output, and the names of shelves and
@@ -262,6 +262,38 @@ PRF output.
 - **Missing or old records: not noticed.** Somebody who can write to the browser
   profile can take away or put back records of the device's part. A relay can
   hold back what was written last. Neither can make up a record.
+
+## What a connection to your address book shows
+
+pad can ask your address book, another app of yours that speaks
+[UCEP](https://github.com/Le-Space/ucep-spec), which apps your contacts show
+you. The code is there and tested; no button in pad starts it yet. It needs a
+passkey that gives a PRF output, and it works only while the address book is
+open somewhere.
+
+- **What pad may ask: which apps, and nothing of the cards.** That is the one
+  permission pad requests. The address book shows it to you before you agree,
+  and refuses everything else.
+- **Pairing needs you on both sides.** You bring an invitation from the address
+  book to pad, your passkey signs, and you compare six digits in the address
+  book. Until it is used or has expired, an invitation is a secret like a
+  password: send it to nobody.
+- **What opens it afterwards.** A secret the two apps share, together with your
+  passkey, not pad's peer ID, which is new on every load. The secret lies
+  sealed in the shared part of your own store. Whoever had the secret without
+  your passkey could neither read through the pairing nor end it.
+- **What the address book learns.** Your passkey's DID, and with each sign-in the
+  peer ID pad has in that session.
+- **What others see.** The relay, and whoever is connected to one of the two, can
+  see that two peers talk to each other. What they say is encrypted between
+  them. pad asks no other peer whether it is an address book.
+- **An answer is somebody else's text.** Names and labels come from the cards of
+  other people. pad shows them as text, takes only links that name a peer and
+  an app, and connects to nobody because of an answer.
+- **Ending it.** pad drops the pairing on all your devices and tells the address
+  book. If that is closed, it keeps pad in its list until you remove it there;
+  nobody has the secret any more, except in old copies of the shared part,
+  sealed.
 
 ## What it cannot protect against
 
