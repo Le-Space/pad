@@ -109,6 +109,13 @@ No. A passkey belongs to the address it was made on.
 
 ## Members
 
+### How do I invite somebody?
+
+Click "Copy link" and send it. The link alone opens nothing: whoever gets it
+asks, and you let them in, while you both have the project open. So tell them
+when you are there. The title of pad's tab says when somebody asks, so you can
+work in another one meanwhile. Only who started the project can let people in.
+
 ### How do I join a private project?
 
 Open its link, start with a passkey that has PRF, and choose "Ask to be let

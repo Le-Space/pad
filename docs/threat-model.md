@@ -280,7 +280,9 @@ PRF output.
   which in pad is the creator's session, but anyone who knows the address
   could subscribe and read requests while they are sent. And a request reaches
   the creator only while both have the project open: it is stored nowhere, so
-  the asking page has to stay open until it is answered.
+  the asking page has to stay open until it is answered. The title of the
+  creator's tab says how many ask, and no name; whoever sees the tab or the
+  window list reads that.
 - **What a member already has.** Letting someone in hands them the key to the
   whole project, older versions included. Removing them takes nothing back:
   they keep the old project and its key, and what was written in it until the

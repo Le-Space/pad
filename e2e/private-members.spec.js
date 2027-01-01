@@ -42,13 +42,16 @@ let carol;
 /** The project's link and its first sheet; Bob's and Carol's DIDs. */
 const project = { hash: '', sheet: '', bob: '', carol: '' };
 
+/** What a page needs in a test to copy a link, and to look at what it copied. */
+const CLIPBOARD = ['clipboard-read', 'clipboard-write'];
+
 const ALICE_WROTE = 'Sealed words from Alice.';
 const BOB_WROTE = ' And from Bob.';
 const BOB_AGAIN = ' Bob, back.';
 
 /** @param {import('@playwright/test').Browser} browser */
 async function newBrowser(browser) {
-	const context = await browser.newContext();
+	const context = await browser.newContext({ permissions: CLIPBOARD });
 	contexts.push(context);
 	const page = await context.newPage();
 	await recordCeremonies(page);
@@ -100,6 +103,27 @@ test('Alice starts a private project and writes in it', async () => {
 	await relayHoldsWhatThisBrowserHas(alice);
 });
 
+test('the link is copied, and the page says what it takes besides', async () => {
+	await expect(alice.getByTestId('invite')).toHaveCount(0);
+	// A browser that refuses: said, and the same link is in the address bar.
+	await alice.context().clearPermissions();
+	await alice.getByTestId('copy-link').click();
+	await expect(alice.getByTestId('copy-failed')).toContainText('address bar');
+	await expect(alice.getByTestId('copy-link')).toHaveText('Copy link');
+	await expect(alice.getByTestId('invite')).toBeVisible();
+
+	await alice.context().grantPermissions(CLIPBOARD);
+	await alice.getByTestId('copy-link').click();
+	await expect(alice.getByTestId('copy-link')).toHaveText('Copied');
+	await expect(alice.getByTestId('copy-failed')).toHaveCount(0);
+	expect(await alice.evaluate(() => navigator.clipboard.readText())).toBe(alice.url());
+	await expect(alice.getByTestId('invite')).toContainText('The link alone opens nothing');
+	await expect(alice.getByTestId('invite')).toContainText('You click “Let in”');
+	await alice.getByTestId('invite-close').click();
+	await expect(alice.getByTestId('invite')).toHaveCount(0);
+	await expect(alice).toHaveTitle('pad');
+});
+
 test('Bob asks while Alice is away: his request waits on his page, at no prompt', async () => {
 	await alice.goto('/robots.txt');
 
@@ -138,12 +162,22 @@ test('Alice comes back and sees the request, with the code Bob’s page shows', 
 		timeout: 30_000
 	});
 	expect(await ask(alice, 'mayWrite', project.bob)).toBe(false);
+
+	// Seen from another tab, and without his name.
+	await expect(alice).toHaveTitle('(1) request to be let in · pad');
+	// A link copied now does not put its explanation in front of the request.
+	await alice.getByTestId('copy-link').click();
+	await expect(alice.getByTestId('copy-link')).toHaveText('Copied');
+	await expect(alice.getByTestId('invite')).toHaveCount(0);
+	await expect(bob).toHaveTitle('pad');
 });
 
 test('Alice lets Bob in: he reads what she wrote, writes, and she reads him', async () => {
 	await alice.getByTestId('access-let-in').click();
 	// Off the list at once; the permission and the grant follow.
 	await expect(alice.getByTestId('access-requests')).toHaveCount(0);
+	await expect(alice).toHaveTitle('pad');
+	await expect(alice.getByTestId('invite')).toHaveCount(0);
 	await expect.poll(() => ask(alice, 'mayWrite', project.bob), { timeout: 30_000 }).toBe(true);
 	// Letting in takes the key's bytes from Alice's own grant: no prompt.
 	expect(await takeCeremonies(alice)).toEqual([]);
@@ -169,6 +203,11 @@ test('Alice lets Bob in: he reads what she wrote, writes, and she reads him', as
 	// Two grants now, both from Alice: hers and Bob's.
 	expect((await rawValues(bob)).filter((value) => value.includes('grant'))).toHaveLength(2);
 	expect(await takeCeremonies(bob)).toEqual([]);
+
+	// Bob may send the link on, and cannot let anybody in himself.
+	await bob.getByTestId('copy-link').click();
+	await expect(bob.getByTestId('invite')).toContainText('Only the person who started this project');
+	await bob.getByTestId('invite-close').click();
 });
 
 test('Carol asks too and Alice dismisses her; Bob, a member, lets nobody in', async () => {
