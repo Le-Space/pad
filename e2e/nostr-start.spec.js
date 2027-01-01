@@ -24,6 +24,10 @@ test('without an extension the first step offers passkeys and no identity, and n
 	// Nothing starts from the first step.
 	await expect(page.getByTestId('start-new')).toHaveCount(0);
 
+	await expect(page.getByTestId('start-anonymous-note')).toHaveText(
+		'For open projects, which are public.'
+	);
+
 	await page.getByTestId('start-anonymous').click();
 	await expect(page.getByTestId('start-who-chosen')).toHaveAttribute('data-who', 'none');
 	await expect(page.getByTestId('start-kind-private')).toBeDisabled();
@@ -50,6 +54,7 @@ test('with an extension: offered for open projects, and asked nothing before the
 	await expect(chosen).toContainText('what is checked is your Nostr key.');
 	await expect(chosen).not.toContainText('A passkey made here');
 	await expect(page.getByTestId('start-kind-private')).toBeDisabled();
+	await expect(page.getByTestId('start-kind-open')).not.toBeChecked();
 	await page.waitForTimeout(1_500);
 	expect(asked).toEqual({ getPublicKey: 0, signEvent: 0 });
 });
@@ -62,6 +67,9 @@ test('a private link: the Nostr key is shown, and cannot open it', async ({ page
 	await expect(page.getByTestId('start-nostr-note')).toContainText(
 		'A private project needs a passkey'
 	);
+	await expect(page.getByTestId('start-anonymous-note')).toHaveText(
+		'It cannot read this project, or ask to be let in.'
+	);
 });
 
 test('an extension that says no: its reason on the card, and pad then starts without it', async ({
@@ -70,11 +78,17 @@ test('an extension that says no: its reason on the card, and pad then starts wit
 	const asked = await withNostrExtension(page, { refuse: true });
 	await page.goto('/');
 	await page.getByTestId('start-nostr').click();
+	// Nothing is asked of the extension before somebody chose a public project.
+	await page.getByTestId('start-new').click();
+	await expect(page.getByTestId('start-error')).toContainText('Choose “Open”');
+	expect(asked).toEqual({ getPublicKey: 0, signEvent: 0 });
+
+	await page.getByTestId('start-kind-open').check();
 	await page.getByTestId('start-new').click();
 	await expect(page.getByTestId('start-error')).toContainText('refused getPublicKey');
 	await expect(page.getByTestId('start')).toBeVisible();
 	expect(asked).toEqual({ getPublicKey: 1, signEvent: 0 });
 
-	await answerStartCard(page, { who: 'anonymous', button: 'start-new' });
+	await answerStartCard(page, { who: 'anonymous', kind: 'open', button: 'start-new' });
 	expect((await ask(page, 'getMe')).did).toBeNull();
 });

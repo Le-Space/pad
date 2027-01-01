@@ -76,6 +76,7 @@ test('what a passkey keeps for itself is on the device, sealed', async () => {
 		who: 'passkey-create',
 		name: 'Alice',
 		keep: true,
+		kind: 'open',
 		button: 'start-new'
 	});
 	expect(await takeCeremonies(alice)).toHaveLength(3);
@@ -158,7 +159,7 @@ test('her passkey finds it on a browser that never had it', async () => {
 	await forgetThisDevice(alice);
 	await alice.goto('/');
 	await takeCeremonies(alice);
-	await answerStartCard(alice, { who: 'passkey-use', button: 'start-new' });
+	await answerStartCard(alice, { who: 'passkey-use', kind: 'open', button: 'start-new' });
 	expect(await takeCeremonies(alice)).toHaveLength(3);
 	expect(await ask(alice, 'getSharedLog')).toBeNull();
 
@@ -177,8 +178,13 @@ test('without a passkey that has PRF there is none', async ({ browser }) => {
 		newBrowser(browser, { passkey: false })
 	]);
 	await Promise.all([carol.goto('/'), dave.goto('/')]);
-	await answerStartCard(carol, { who: 'passkey-create', name: 'Carol', button: 'start-new' });
-	await answerStartCard(dave, { who: 'anonymous', button: 'start-new' });
+	await answerStartCard(carol, {
+		who: 'passkey-create',
+		name: 'Carol',
+		kind: 'open',
+		button: 'start-new'
+	});
+	await answerStartCard(dave, { who: 'anonymous', kind: 'open', button: 'start-new' });
 	expect(await ask(carol, 'hasOwnStore')).toBe(false);
 	expect(await ask(dave, 'hasOwnStore')).toBe(false);
 });
