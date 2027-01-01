@@ -32,11 +32,13 @@ import { seedRestoredSigningKey } from '../identity/restored-signing-key.js';
 import { nostrProvider, registerNostrAuthors } from '../identity/nostr.js';
 import { IDENTITY_PROOF_PREFIX } from '../identity/passkey.js';
 import { getPersistentStorageEnabled, PERSISTENT_STORAGE_PATHS } from '../storage/storage-mode.js';
+import { keepAskingForBlocks } from './ask-again.js';
 
 let libp2p = /** @type {any} */ (null);
 let helia = /** @type {any} */ (null);
 let orbitdb = /** @type {any} */ (null);
 let peerId = /** @type {string | null} */ (null);
+let stopAskingForBlocks = () => {};
 
 const ORBITDB_IDENTITY_STORAGE_KEY = 'pad.orbitdbIdentityId';
 const DISCOVERY_DIAL_PERIODIC_RETRY_MS = 2_000;
@@ -77,11 +79,13 @@ async function createPersistentStores() {
 }
 
 /**
+ * Helia as pad runs it, on a libp2p node. Exported for its unit test.
+ *
  * @param {any} libp2pNode
  * @param {{ blockstore?: any, datastore?: any }} [stores]
  * @returns {any}
  */
-function createHeliaWithLibp2p(libp2pNode, stores = {}) {
+export function createHeliaWithLibp2p(libp2pNode, stores = {}) {
 	return withBitswap(
 		// Typed against the @libp2p/interface that bitswap 4.0.20 brings, which
 		// is newer than this libp2p's: the same interface at runtime.
@@ -144,6 +148,7 @@ export async function startNode({ passkeyCredential = null, prfOutput, nostrSign
 	setupAutomaticRelayReservations();
 
 	helia = await createHeliaWithLibp2p(libp2p, await createPersistentStores()).start();
+	stopAskingForBlocks = keepAskingForBlocks(helia);
 
 	orbitdb = keepLogsWhereTheChoiceSays(
 		nostrSigner
@@ -262,6 +267,7 @@ async function createOrbitDBForNostr(heliaNode, signer) {
 
 export async function stopNode() {
 	stopDiscoveryDialRetryInterval();
+	stopAskingForBlocks();
 	discoveredPeers.clear();
 	relayReservationAttempts.clear();
 
