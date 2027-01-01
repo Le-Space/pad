@@ -265,7 +265,15 @@ both have the shape `@le-space/ucep` takes as a store.
 
 `src/lib/contacts/` asks a person's address book over UCEP's `contacts`
 extension (`session.contacts`, null where `session.own` is; made on the first
-call). No page uses it yet.
+call). `connection.svelte.js` holds what the page knows of it; the app switch in
+the header (`src/lib/apps/`) and the box below it (`src/lib/ui/AddressBook.svelte`)
+show that and nothing else.
+
+- **`src/lib/apps/constellation.js` is Le-Space/invoice's, unchanged.** Every app
+  is to show the same switch. What differs goes into `model.js`; a change to the
+  element is made there first and taken over here.
+- **Opening the switch is the first call**, never the start of the page: it opens
+  `own.shared`. Until then the switch must not say "not connected".
 
 - **Sign-in or nothing.** A grant without a secret belongs to a peer ID, and
   pad's is gone after a reload. `pair` reads the manifest first and refuses an
@@ -275,10 +283,14 @@ call). No page uses it yet.
 - **Only the grant is stored**, in `own.shared`. The statement of the day names
   this session's peer ID and stays in the library's memory.
 - **Count the prompts.** Two for a pairing, none for `visit()`, one for the first
-  `apps()` or `disconnect()` of a page. Each needs a click before it;
-  `passkeyProof` has a hook ahead of every prompt.
+  `apps()` or `disconnect()` of a page. Each needs a click before it: the hook of
+  `passkeyProof` goes through the provider's dialog between two prompts, with the
+  words in `steps.js`, inside `withPasskeySteps`.
+- **A stopped prompt ends nothing.** Any other failure to reach the address book
+  still ends the pairing on this side.
 - **Ask for a permission when something uses it**, not before. The list is
-  `SCOPES` in `contacts.js`.
+  `SCOPES` in `contacts.js`. `contacts:app:read` came before its use, because a
+  pairing needs one; the box says that pad shows none of it yet.
 - **What comes back is untrusted.** `appsAnswerOf` leaves out an entry that breaks
   a rule of the extension's document; nothing is paired or called because an
   answer named it.

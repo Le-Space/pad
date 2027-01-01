@@ -90,6 +90,8 @@ a passkey, if you choose one.
 | Coming back, the browser kept it      | 1     |
 | Coming back, the browser kept nothing | 3     |
 | Asking to join, letting someone in    | 0     |
+| Connecting your address book          | 2     |
+| Disconnecting it, after a reload      | 1     |
 
 The key a passkey gives is never stored, so it asks again after every reload.
 
@@ -162,6 +164,34 @@ still shown in the old project's versions.
 What they typed before the move came along. What they typed in the old
 project after it stays there; the old page shows that the project moved, and
 they can carry it over by hand.
+
+## Your other apps
+
+### What is the switch beside my name?
+
+It shows which other apps of yours pad is connected to. For now that is one:
+your address book, Le Space's Contacts for example. A dotted line is possible,
+a drawn one is connected. pad appears there only with a passkey that has PRF,
+because the connection is kept sealed under it.
+
+### How do I connect my address book?
+
+Open the switch, choose "Contacts" and then "Connect". pad says where the
+address book shows its link; paste it, and type the six digits pad shows into
+the address book. From then on every device with your passkey is connected. The
+address book has to be open while you do this, and whenever pad asks it
+something.
+
+### What can pad do with my address book?
+
+Ask which apps your contacts show you, and nothing else: it cannot read their
+cards. So far it shows none of those apps.
+
+### How do I disconnect it?
+
+In the same place, "Disconnect". That ends it on all your devices. If the
+address book is closed at that moment, or the connection has expired, it may
+still list pad until you remove it there. pad can do nothing with it any more.
 
 ## Safety
 

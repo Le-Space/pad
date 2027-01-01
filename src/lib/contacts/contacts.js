@@ -44,8 +44,6 @@ export const LABEL = 'pad';
 const ARRIVE_MS = 10_000;
 /** How long ending a pairing may take before it is dropped on this side only. */
 const END_MS = 15_000;
-/** The person at the address book compares six digits: an invitation lives as long. */
-const ANSWER_MS = 120_000;
 /** Pages of apps asked for at most: 100 entries. */
 const MOST_PAGES = 5;
 
@@ -143,19 +141,28 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 
 	/**
 	 * End one pairing: at the address book if it can be reached, here in any case.
+	 * Only a prompt its person stops keeps it: then nothing was ended anywhere.
 	 *
 	 * @param {Grant} grant
-	 * @returns {Promise<boolean>} whether the address book ended it too
+	 * @returns {Promise<'ended' | 'expired' | 'untold'>} what came of it at the address book:
+	 *   it takes no word about a pairing whose time is over
 	 */
 	async function end(grant) {
-		const ended = await consumer
+		const there = await consumer
 			.unpair(grant.providerPeerId, EXTENSION, {
 				grantId: grant.grantId,
 				signal: AbortSignal.timeout(END_MS)
 			})
-			.catch(() => false);
+			.then(
+				(/** @type {boolean} */ ended) => (ended ? 'ended' : 'untold'),
+				(/** @type {unknown} */ error) => {
+					const { kind } = problemOf(error);
+					if (kind === 'passkey') throw error;
+					return kind === 'ended' ? 'expired' : 'untold';
+				}
+			);
 		await consumer.forgetGrant(grant.grantId);
-		return ended;
+		return there;
 	}
 
 	return {
@@ -181,12 +188,15 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 		 * this pairing.
 		 *
 		 * @param {string} text the invitation, as a link or as the text of its QR code
-		 * @param {{ onCode: (code: string) => void, afresh?: boolean, timeoutMs?: number }} options
+		 * @param {{ onCode: (code: string) => void, afresh?: boolean, signal?: AbortSignal }} options
 		 *   `onCode`: the six digits the person compares at the address book. `afresh`: after
-		 *   `gone`, pair without replacing the pairing there was
+		 *   `gone`, pair without replacing the pairing there was. `signal`: ends it, with the
+		 *   signal's reason. Without it this asks until the address book answers, or for minutes
+		 *   after the invitation's end when nobody does. What is approved over there after it was
+		 *   ended is not fetched, and nothing is connected
 		 * @returns {Promise<Pairing>}
 		 */
-		pair(text, { onCode, afresh = false, timeoutMs = ANSWER_MS }) {
+		pair(text, { onCode, afresh = false, signal }) {
 			return told(async () => {
 				const link = text.trim();
 				const { providerPeerId: peerId, addrs, expiresAt } = invitationOf(link);
@@ -209,7 +219,7 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 					await consumer.pairWithInvitation(link, {
 						scopes: [...SCOPES],
 						onCode,
-						timeoutMs,
+						signal,
 						...(afresh ? { replace: false } : {})
 					})
 				);
@@ -298,15 +308,19 @@ export function openContacts({ libp2p, shared, did, sign, arriveMs = ARRIVE_MS }
 		/**
 		 * End the connection, on every device of the passkey.
 		 *
-		 * @returns {Promise<{ toldThem: boolean }>} false when the address book was not there to be
-		 *   told: it keeps pad in its list until its person removes it
+		 * @returns {Promise<{ toldThem: boolean, expired: boolean }>} `toldThem` is false when the
+		 *   address book was not there to be told, or the connection had `expired`: then it keeps
+		 *   pad in its list until its person removes it
 		 */
 		disconnect() {
 			return told(async () => {
 				await shared.arrived({ timeoutMs: arriveMs });
-				let toldThem = true;
-				for (const grant of await held()) toldThem = (await end(grant)) && toldThem;
-				return { toldThem };
+				const ends = [];
+				for (const grant of await held()) ends.push(await end(grant));
+				return {
+					toldThem: ends.every((there) => there === 'ended'),
+					expired: ends.includes('expired')
+				};
 			});
 		}
 	};

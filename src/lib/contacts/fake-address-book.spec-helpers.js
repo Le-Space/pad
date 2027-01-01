@@ -49,9 +49,11 @@ export function node(before) {
  *   id?: string,
  *   apps?: any[],
  *   manifest?: Record<string, unknown>,
- *   store?: { grants: any, invitations: any }
+ *   store?: { grants: any, invitations: any },
+ *   grantLifetimeMs?: number
  * }} init `id`: another extension than an address book's; `store`: of the same address
- *   book, open before or on another device
+ *   book, open before or on another device; `grantLifetimeMs`: how long a pairing lasts,
+ *   for good without it
  */
 export async function fakeAddressBook({
 	libp2p,
@@ -59,8 +61,10 @@ export async function fakeAddressBook({
 	id = 'contacts',
 	apps = [app(1), app(2)],
 	manifest = { publicUrl: 'https://contacts.example/' },
-	store = { grants: memoryStore(), invitations: memoryStore() }
+	store = { grants: memoryStore(), invitations: memoryStore() },
+	grantLifetimeMs
 }) {
+	const clock = { ahead: 0 };
 	/** What was asked, by command. @type {{ command: string, args: any }[]} */
 	const calls = [];
 	const scope = `${id}:app:read`;
@@ -70,6 +74,8 @@ export async function fakeAddressBook({
 		confirmInvitations: true,
 		requireDid: true,
 		store,
+		...(grantLifetimeMs ? { grantLifetimeMs } : {}),
+		now: () => Date.now() + clock.ahead,
 		manifest: {
 			id,
 			name: 'Contacts (test)',
@@ -106,6 +112,8 @@ export async function fakeAddressBook({
 		libp2p,
 		provider,
 		store,
+		/** What its clock is ahead, in milliseconds. */
+		clock,
 		calls,
 		/** The link it shows of itself. */
 		link: () =>

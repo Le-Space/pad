@@ -267,16 +267,22 @@ passkey that gives a PRF output.
 
 pad can ask your address book, another app of yours that speaks
 [UCEP](https://github.com/Le-Space/ucep-spec), which apps your contacts show
-you. The code is there and tested; no button in pad starts it yet. It needs a
-passkey that gives a PRF output, and it works only while the address book is
-open somewhere.
+you. So far pad only connects, from the app switch in its header, and shows none
+of those apps. It needs a passkey that gives a PRF output, and it works only
+while the address book is open somewhere.
+
+- **Nothing before you open the switch.** Opening it looks up whether your
+  passkey is connected already. That opens the shared part of your own store,
+  with what others see of it (above), and if there is a connection, pad calls
+  your address book. After a reload the switch knows nothing until you open it
+  again.
 
 - **What pad may ask: which apps, and nothing of the cards.** That is the one
   permission pad requests. The address book shows it to you before you agree,
   and refuses everything else.
 - **Pairing needs you on both sides.** You bring an invitation from the address
-  book to pad, your passkey signs, and you compare six digits in the address
-  book. Until it is used or has expired, an invitation is a secret like a
+  book to pad, your passkey signs, and you type the six digits pad shows into the
+  address book. Until it is used or has expired, an invitation is a secret like a
   password: send it to nobody.
 - **What opens it afterwards.** A secret the two apps share, together with your
   passkey, not pad's peer ID, which is new on every load. The secret lies

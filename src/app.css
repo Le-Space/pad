@@ -15,6 +15,9 @@
 	/* Text colours: coral and cyan are accents and too light for text on white. */
 	--alert: #b42318;
 	--link: #0a6a9c;
+	/* The apps' own colours in the app switch (lib/apps/model.js): white on each is 3:1 or more. */
+	--app-pad: #0f8a5f;
+	--app-contacts: #0f62fe;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,6 +33,8 @@
 		--cyan: #58c7f3;
 		--alert: #ff8f82;
 		--link: #58c7f3;
+		--app-pad: #1f9d6d;
+		--app-contacts: #4589ff;
 	}
 }
 
@@ -63,6 +68,20 @@ passkey-step-dialog {
 	--passkey-step-border: var(--border);
 	--passkey-step-accent: var(--heading);
 	--passkey-step-on-accent: var(--bg);
+}
+
+/* The app switch in the header (lib/apps/constellation.js), in pad's colours. */
+app-constellation {
+	--constellation-ink: var(--heading);
+	--constellation-text: var(--text);
+	--constellation-surface: var(--surface);
+	--constellation-raised: var(--surface-2);
+	--constellation-field: var(--surface-2);
+	--constellation-line: var(--border);
+	--constellation-link: var(--link);
+	--constellation-action: var(--heading);
+	--constellation-on-action: var(--bg);
+	--constellation-danger: var(--alert);
 }
 
 /*
