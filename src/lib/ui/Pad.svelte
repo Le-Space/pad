@@ -45,6 +45,16 @@
 		void changes;
 		return session.requests();
 	});
+	/**
+	 * The page's title: somebody asking shows there too, because a creator who
+	 * waits for them is usually in another tab. It says how many and no name:
+	 * a title stands in window lists and in the browser's history.
+	 */
+	const title = $derived(
+		session.creator && requests.length > 0
+			? `(${requests.length}) ${requests.length === 1 ? 'request' : 'requests'} to be let in · pad`
+			: 'pad'
+	);
 	/** Where this browser's own request stands. */
 	const asking = $derived.by(() => {
 		void changes;
@@ -67,6 +77,7 @@
 	/** @param {string} did */
 	async function letIn(did) {
 		letInFailed = null;
+		inviting = false;
 		try {
 			await session.letIn(did);
 		} catch (error) {
@@ -228,10 +239,24 @@
 	}
 
 	let copied = $state(false);
+	/**
+	 * Whether what comes after sending a private project's link is on screen:
+	 * the link alone opens nothing, and nothing else says so to who sends it.
+	 */
+	let inviting = $state(false);
+	/** Whether the browser refused the last copy: some do, by a setting or a policy. */
+	let copyFailed = $state(false);
 	async function copyLink() {
-		await navigator.clipboard.writeText(buildLink({ ...target, sheet: activeId }));
-		copied = true;
-		setTimeout(() => (copied = false), 2_000);
+		copyFailed = false;
+		inviting = access === 'member' && !moved;
+		try {
+			await navigator.clipboard.writeText(buildLink({ ...target, sheet: activeId }));
+			copied = true;
+			setTimeout(() => (copied = false), 2_000);
+		} catch (error) {
+			console.warn('the link was not copied:', error);
+			copyFailed = true;
+		}
 	}
 
 	let refused = $state(false);
@@ -240,6 +265,10 @@
 		setTimeout(() => (refused = false), 6_000);
 	}
 </script>
+
+<svelte:head>
+	<title>{title}</title>
+</svelte:head>
 
 <svelte:window onhashchange={onHashChange} onpagehide={() => void project.flush()} />
 
@@ -339,6 +368,53 @@
 		</section>
 	{/if}
 
+	{#if copyFailed}
+		<p class="mb-3 text-sm text-alert" role="alert" data-testid="copy-failed">
+			Your browser did not let pad copy the link. The address bar shows the same one.
+		</p>
+	{/if}
+
+	{#if inviting && requests.length === 0 && !moved}
+		<section
+			class="mb-3 rounded-xl border border-border bg-surface p-4"
+			aria-labelledby="invite-title"
+			data-testid="invite"
+		>
+			<div class="flex items-baseline justify-between gap-3">
+				<h2 id="invite-title" class="font-semibold text-heading">The link alone opens nothing</h2>
+				<button
+					class="text-sm text-link underline"
+					onclick={() => (inviting = false)}
+					data-testid="invite-close"
+				>
+					Close
+				</button>
+			</div>
+			{#if session.creator}
+				<ol class="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
+					<li>
+						Whoever you send it to opens it with a passkey and chooses “Ask to be let in”. Their
+						passkey has to be able to give a key (PRF); not every passkey manager can.
+					</li>
+					<li>
+						Their request appears here, with a code. Have them tell you theirs, in a call or a chat,
+						and compare.
+					</li>
+					<li>You click “Let in”. From then on they open the project whenever they like.</li>
+				</ol>
+				<p class="mt-2 text-sm">
+					For this you both need pad open at the same time. You can work in another tab meanwhile:
+					the title of this one says when somebody asks.
+				</p>
+			{:else}
+				<p class="mt-2 text-sm">
+					Only the person who started this project can let somebody in. They need to have it open
+					while whoever you send the link to asks.
+				</p>
+			{/if}
+		</section>
+	{/if}
+
 	{#if session.creator && showMembers && !moved}
 		<section
 			class="mb-3 rounded-xl border border-border bg-surface p-4"
@@ -348,7 +424,8 @@
 			<h2 id="members-title" class="font-semibold text-heading">Members</h2>
 			{#if members.length === 0}
 				<p class="mt-1 text-sm" data-testid="members-none">
-					Nobody else is a member yet. Whoever opens the link can ask to be let in.
+					Nobody else is a member yet. Copy the link and send it: whoever opens it can ask to be let
+					in, while you have the project open.
 				</p>
 			{:else}
 				<ul class="mt-3 flex flex-col gap-2">
