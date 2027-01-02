@@ -73,6 +73,25 @@ grep -c handleConnectionOpen node_modules/@orbitdb/core/src/sync.js
 
 which must print 3.
 
+## Helia and bitswap go together, and pad asks twice
+
+`helia` 7.1.16 and `@helia/bitswap` 4.0.20 were released as a pair. Bitswap
+4.0.20 looks for a block a peer wants once, and again when Helia announces it;
+Helia up to 7.1.15 announces a block before it has stored it. Together, a peer
+that asked too early is not answered on that connection any more. Raise both or
+neither; `src/lib/p2p/blocks.spec.js` fails for a pair that does not fit.
+
+The other side may still be such a pair: a relay that was not rebuilt, a
+browser with an older pad. So pad sends the list of what it is missing again
+every five seconds (`src/lib/p2p/ask-again.js`), which makes the other side
+look afresh. It uses a method of bitswap the library does not document;
+`ask-again.spec.js` says when it is gone.
+
+OrbitDB waits 30 seconds for a block, then drops the entry it was reading and
+does not come back to it by itself. Anything that can hold a block back for
+longer than that still loses an entry until the next one, or the next
+connection, brings it back.
+
 ## Working here
 
 - **English** in everything that goes into the repository: code, comments,

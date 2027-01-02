@@ -58,7 +58,7 @@
 		"blockstore-level": "4.0.1",
 		"buffer": "6.0.3",
 		"datastore-level": "13.0.1",
-		"helia": "7.1.0",
+		"helia": "7.1.16",
 		"lib0": "0.2.121",
 		"libp2p": "3.3.6",
 		"multiformats": "14.0.5",
